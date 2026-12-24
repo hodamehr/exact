@@ -78,52 +78,55 @@ const PIPS: Record<number, Pip[]> = {
   ],
 };
 
-function isFace(rank: Rank): boolean {
-  return rank >= 11 && rank <= 13;
+function faceFile(rank: Rank): string | null {
+  if (rank === 11) return "jack";
+  if (rank === 12) return "queen";
+  if (rank === 13) return "king";
+  return null;
 }
 
 export function CardFace({ card, dim = false }: { card: Card; dim?: boolean }) {
   const symbol = SUIT_SYMBOL[card.suit];
   const label = rankLabel(card.rank);
   const color = isRed(card.suit) ? "red" : "black";
+  const face = faceFile(card.rank);
 
   return (
     <span
       className={`card ${color} ${dim ? "dim" : ""} ${card.rank >= 9 && card.rank <= 10 ? "tight" : ""}`}
       aria-label={`${label} ${symbol}`}
     >
-      <span className="card-corner top">
-        <b>{label}</b>
-        <i>{symbol}</i>
-      </span>
+      {face ? (
+        <img className="card-image" src={`/cards/${face}-${card.suit}.svg`} alt="" />
+      ) : (
+        <>
+          <span className="card-corner top">
+            <b>{label}</b>
+            <i>{symbol}</i>
+          </span>
 
-      {card.rank === 14 && <span className="card-ace">{symbol}</span>}
+          {card.rank === 14 && <span className="card-ace">{symbol}</span>}
 
-      {card.rank >= 2 && card.rank <= 10 && (
-        <span className="card-pips">
-          {PIPS[card.rank].map((pip, index) => (
-            <i
-              key={index}
-              className={pip.invert ? "pip invert" : "pip"}
-              style={{ left: `${pip.x}%`, top: `${pip.y}%` }}
-            >
-              {symbol}
-            </i>
-          ))}
-        </span>
+          {card.rank >= 2 && card.rank <= 10 && (
+            <span className="card-pips">
+              {PIPS[card.rank].map((pip, index) => (
+                <i
+                  key={index}
+                  className={pip.invert ? "pip invert" : "pip"}
+                  style={{ left: `${pip.x}%`, top: `${pip.y}%` }}
+                >
+                  {symbol}
+                </i>
+              ))}
+            </span>
+          )}
+
+          <span className="card-corner bottom">
+            <b>{label}</b>
+            <i>{symbol}</i>
+          </span>
+        </>
       )}
-
-      {isFace(card.rank) && (
-        <span className="card-face">
-          <b>{label}</b>
-          <i>{symbol}</i>
-        </span>
-      )}
-
-      <span className="card-corner bottom">
-        <b>{label}</b>
-        <i>{symbol}</i>
-      </span>
     </span>
   );
 }

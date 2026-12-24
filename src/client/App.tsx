@@ -2,6 +2,7 @@ import { FormEvent, useEffect, useMemo, useRef, useState } from "react";
 import { cardId, SUIT_LABEL, SUIT_SYMBOL } from "../shared/cards";
 import { ALLOWED_PLAYER_COUNTS, PLAYER_TABLE, SUITS, type PlayerView } from "../shared/types";
 import { CardFace } from "./CardFace";
+import { fa } from "./fa";
 import { setupTelegram } from "./telegram";
 
 type ServerMessage =
@@ -30,6 +31,13 @@ export function App() {
   const [chatText, setChatText] = useState("");
   const socketRef = useRef<WebSocket | null>(null);
   const chatEndRef = useRef<HTMLDivElement | null>(null);
+  const nameRef = useRef(name);
+  const pendingRef = useRef<
+    | { type: "create"; playerCount: number; rounds: number }
+    | { type: "join"; code: string }
+    | null
+  >(null);
+  nameRef.current = name;
 
   useEffect(() => {
     const socket = new WebSocket(wsUrl());
@@ -46,9 +54,24 @@ export function App() {
         localStorage.setItem(TOKEN_KEY, message.token);
         setPlayerName(message.name);
         setName(message.name);
+        const pending = pendingRef.current;
+        pendingRef.current = null;
+        if (pending?.type === "create") {
+          socket.send(JSON.stringify({ type: "create", playerCount: pending.playerCount, rounds: pending.rounds }));
+        }
+        if (pending?.type === "join") {
+          socket.send(JSON.stringify({ type: "join", code: pending.code }));
+        }
       }
       if (message.type === "state") setView(message.view);
-      if (message.type === "error") setError(message.error);
+      if (message.type === "error") {
+        if (pendingRef.current && message.error === "این نام قبلاً ثبت شده است") {
+          socket.send(JSON.stringify({ type: "login", name: nameRef.current }));
+          return;
+        }
+        pendingRef.current = null;
+        setError(message.error);
+      }
     };
     return () => socket.close();
   }, []);
@@ -62,41 +85,38 @@ export function App() {
     socketRef.current?.send(JSON.stringify(payload));
   }
 
-  function register(event: FormEvent) {
+  function requireName(): boolean {
+    if ((playerName || name).trim().length < 2) {
+      setError("نام باید حداقل ۲ حرف باشد");
+      return false;
+    }
+    return true;
+  }
+
+  function createTable(event: FormEvent) {
     event.preventDefault();
+    if (!requireName()) return;
+    if (playerName) {
+      send({ type: "create", playerCount, rounds });
+      return;
+    }
+    pendingRef.current = { type: "create", playerCount, rounds };
     send({ type: "register", name });
   }
 
-  function login(event: FormEvent) {
+  function joinTable(event: FormEvent) {
     event.preventDefault();
-    send({ type: "login", name });
+    if (!requireName()) return;
+    if (playerName) {
+      send({ type: "join", code: joinCode });
+      return;
+    }
+    pendingRef.current = { type: "join", code: joinCode };
+    send({ type: "register", name });
   }
 
   if (!connected) {
-    return <main className="shell center">در حال اتصال...</main>;
-  }
-
-  if (!playerName) {
-    return (
-      <main className="shell">
-        <section className="panel">
-          <h1>اگزکت</h1>
-          <p className="motto">دقیق بگو، دقیق بگیر</p>
-          <p>هر بازیکن اول ثبت نام می‌کند.</p>
-          <form onSubmit={register} className="stack">
-            <label>
-              نام
-              <input value={name} onChange={(event) => setName(event.target.value)} maxLength={24} />
-            </label>
-            <button type="submit">ثبت نام</button>
-          </form>
-          <form onSubmit={login} className="stack">
-            <button type="submit">ورود با همین نام</button>
-          </form>
-          {error && <p className="error">{error}</p>}
-        </section>
-      </main>
-    );
+    return <main className="shell center">در حال اتصال…</main>;
   }
 
   if (!view) {
@@ -105,20 +125,21 @@ export function App() {
       <main className="shell">
         <section className="panel">
           <h1>اگزکت</h1>
-          <p>سلام {playerName}</p>
-          <form
-            className="stack"
-            onSubmit={(event) => {
-              event.preventDefault();
-              send({ type: "create", playerCount, rounds });
-            }}
-          >
+          <p className="motto">دقیق بگو، دقیق بگیر</p>
+          {playerName ? <p>سلام {playerName}</p> : <p>نام خود را بنویسید و میز بسازید.</p>}
+          {!playerName && (
+            <label>
+              نام
+              <input value={name} onChange={(event) => setName(event.target.value)} maxLength={24} />
+            </label>
+          )}
+          <form className="stack" onSubmit={createTable}>
             <label>
               تعداد بازیکن
               <select value={playerCount} onChange={(event) => setPlayerCount(Number(event.target.value))}>
                 {ALLOWED_PLAYER_COUNTS.map((count) => (
                   <option key={count} value={count}>
-                    {count} نفره · {PLAYER_TABLE[count].cardsEach} برگ
+                    {fa(count)} نفره · {fa(PLAYER_TABLE[count].cardsEach)} برگ
                   </option>
                 ))}
               </select>
@@ -128,25 +149,21 @@ export function App() {
               <select value={rounds} onChange={(event) => setRounds(Number(event.target.value))}>
                 {[1, 2, 3, 4].map((count) => (
                   <option key={count} value={count}>
-                    {count} دور
+                    {fa(count)} دور
                   </option>
                 ))}
               </select>
             </label>
             <p className="hint">
-              {playerCount} نفر، هر نفر {table.cardsEach} کارت
-              {table.twosRemoved > 0 ? `، ${table.twosRemoved} تا ۲ حذف می‌شود` : ""}
+              {fa(playerCount)} نفر، هر نفر {fa(table.cardsEach)} برگ
+              {table.twosRemoved > 0 ? `، ${fa(table.twosRemoved)} تا ۲ حذف می‌شود` : ""}
             </p>
             <button type="submit">ساخت میز</button>
           </form>
-          <form
-            className="row"
-            onSubmit={(event) => {
-              event.preventDefault();
-              send({ type: "join", code: joinCode });
-            }}
-          >
+          <p className="divider">یا با کد به میز دوستتان بپیوندید</p>
+          <form className="row" onSubmit={joinTable}>
             <input
+              className="code"
               value={joinCode}
               onChange={(event) => setJoinCode(event.target.value.toUpperCase())}
               placeholder="کد میز"
@@ -176,10 +193,10 @@ export function App() {
       <header className="topbar">
         <div>
           <strong>اگزکت</strong>
-          <span>میز {view.roomCode}</span>
+          <span>{view.roomCode}</span>
         </div>
         <div>
-          نوبت {view.dealNumber} از {view.totalDeals}
+          نوبت پخش {fa(view.dealNumber)} از {fa(view.totalDeals)}
         </div>
       </header>
 
@@ -197,7 +214,7 @@ export function App() {
             ))}
           </ul>
           <p>
-            {view.players.length} از {view.playerCount} نفر
+            {fa(view.players.length)} از {fa(view.playerCount)} نفر
           </p>
           {view.you === view.hostId && (
             <div className="row">
@@ -215,7 +232,9 @@ export function App() {
       {view.phase !== "lobby" && (
         <>
           <section className="status">
-            <div>نوبت پخش {view.dealNumber}: حاکم {rulerName}</div>
+            <div>
+              نوبت پخش {fa(view.dealNumber)}: حاکم {rulerName}
+            </div>
             <div>حکم: {view.trump ? `${SUIT_SYMBOL[view.trump]} ${SUIT_LABEL[view.trump]}` : "—"}</div>
             {view.removedTwoSuits.length > 0 && (
               <div>۲های حذفی: {view.removedTwoSuits.map((suit) => SUIT_LABEL[suit]).join("، ")}</div>
@@ -229,9 +248,9 @@ export function App() {
             {view.players.map((player) => (
               <article key={player.id} className={player.id === view.currentPlayerId ? "seat active" : "seat"}>
                 <strong>{player.name}</strong>
-                <span>اعلام {player.bid ?? "—"}</span>
-                <span>گرفته {player.taken}</span>
-                <span>امتیاز {player.score}</span>
+                <span>اعلام: {player.bid === null ? "—" : fa(player.bid)}</span>
+                <span>گرفته: {fa(player.taken)}</span>
+                <span>امتیاز: {fa(player.score)}</span>
               </article>
             ))}
           </section>
@@ -258,7 +277,7 @@ export function App() {
           {view.phase === "trump" && view.you === view.rulerId && (
             <section className="panel">
               <h2>حکم را انتخاب کنید</h2>
-              <p className="hint">شما حاکم نوبت پخش {view.dealNumber} هستید. هر چهار خال قابل انتخاب است.</p>
+              <p className="hint">شما حاکم نوبت پخش {fa(view.dealNumber)} هستید. هر چهار خال قابل انتخاب است.</p>
               <div className="suit-row">
                 {SUITS.map((suit) => (
                   <button key={suit} type="button" className="suit-btn" onClick={() => send({ type: "trump", suit })}>
@@ -272,7 +291,7 @@ export function App() {
 
           {view.phase === "trump" && view.you !== view.rulerId && (
             <section className="panel">
-              <h2>حاکم این نوبت {rulerName} است</h2>
+              <h2>حاکم این نوبت پخش {rulerName} است</h2>
               <p className="hint">فقط حاکم حکم را انتخاب می‌کند. بعد نوبت اعلام می‌رسد.</p>
             </section>
           )}
@@ -280,7 +299,7 @@ export function App() {
           {view.phase === "bidding" && view.you === view.currentPlayerId && (
             <section className="panel">
               <h2>چند دست می‌گیرید؟</h2>
-              {view.forbiddenBid !== null && <p>عدد ممنوع: {view.forbiddenBid}</p>}
+              {view.forbiddenBid !== null && <p>عدد ممنوع: {fa(view.forbiddenBid)}</p>}
               <div className="bid-grid">
                 {Array.from({ length: view.cardsEach + 1 }, (_, value) => (
                   <button
@@ -289,21 +308,28 @@ export function App() {
                     disabled={view.forbiddenBid === value}
                     onClick={() => send({ type: "bid", value })}
                   >
-                    {value}
+                    {fa(value)}
                   </button>
                 ))}
               </div>
             </section>
           )}
 
+          {view.phase === "bidding" && view.you !== view.currentPlayerId && current && (
+            <section className="panel">
+              <h2>نوبت اعلام {current.name}</h2>
+              <p className="hint">بعد از اعلام همه، بازی دست‌ها شروع می‌شود.</p>
+            </section>
+          )}
+
           {(view.phase === "dealEnd" || view.phase === "gameOver") && view.lastDealScores && (
             <section className="panel">
-              <h2>{view.phase === "gameOver" ? "پایان بازی" : "امتیاز این نوبت"}</h2>
+              <h2>{view.phase === "gameOver" ? "پایان بازی" : "امتیاز این نوبت پخش"}</h2>
               <ul>
                 {view.lastDealScores.map((row) => (
                   <li key={row.playerId}>
-                    {view.players.find((player) => player.id === row.playerId)?.name}: اعلام {row.bid}، گرفته{" "}
-                    {row.taken}، امتیاز {row.points}
+                    {view.players.find((player) => player.id === row.playerId)?.name}: اعلام {fa(row.bid)}، گرفته{" "}
+                    {fa(row.taken)}، امتیاز {fa(row.points)}
                   </li>
                 ))}
               </ul>
@@ -316,11 +342,11 @@ export function App() {
                 </p>
               )}
               {view.phase === "dealEnd" && nextRulerName && (
-                <p>حاکم نوبت بعد: {nextRulerName}</p>
+                <p>حاکم نوبت پخش بعد: {nextRulerName}</p>
               )}
               {view.phase === "dealEnd" && view.you === view.hostId && (
                 <button type="button" onClick={() => send({ type: "nextDeal" })}>
-                  نوبت بعد
+                  نوبت پخش بعد
                 </button>
               )}
             </section>
@@ -334,6 +360,10 @@ export function App() {
                   ? `${SUIT_LABEL[ledSuit]} ندارید؛ هر کارتی می‌توانید بازی کنید.`
                   : "هر کارتی از دستتان می‌توانید بازی کنید."}
             </p>
+          )}
+
+          {view.phase === "playing" && view.you !== view.currentPlayerId && current && (
+            <p className="hint">نوبت بازی {current.name} است.</p>
           )}
 
           <section className="hand">
@@ -366,12 +396,12 @@ export function App() {
               );
             })}
           </section>
-          {you && <p className="you-line">دست شما · {you.cardsLeft} کارت</p>}
+          {you && <p className="you-line">دست شما · {fa(you.cardsLeft)} برگ</p>}
         </>
       )}
 
       <section className="chat">
-        <h2>چت میز</h2>
+        <h2>چت</h2>
         <div className="chat-log">
           {view.chat.map((message) => (
             <p key={message.id}>

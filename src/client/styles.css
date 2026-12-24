@@ -1,7 +1,8 @@
 :root {
   color: #f4efe4;
   background: #0d3b2e;
-  font-family: Tahoma, "Segoe UI", sans-serif;
+  font-family: Vazirmatn, Tahoma, sans-serif;
+  line-height: 1.7;
 }
 
 * {
@@ -13,7 +14,8 @@ body {
 }
 
 button,
-input {
+input,
+select {
   font: inherit;
 }
 
@@ -49,6 +51,17 @@ p {
   opacity: 0.8;
 }
 
+.divider {
+  margin: 18px 0 10px;
+  text-align: center;
+  opacity: 0.75;
+}
+
+label {
+  display: grid;
+  gap: 6px;
+}
+
 .stack,
 .row {
   display: flex;
@@ -66,6 +79,14 @@ select {
   border: 0;
   border-radius: 10px;
   padding: 10px 12px;
+  text-align: right;
+}
+
+input.code {
+  direction: ltr;
+  text-align: center;
+  letter-spacing: 0.18em;
+  font-weight: 700;
 }
 
 button {
@@ -94,6 +115,14 @@ button:disabled {
   justify-content: space-between;
   gap: 8px;
   flex-wrap: wrap;
+}
+
+.topbar strong {
+  font-size: 1.15rem;
+}
+
+.topbar span {
+  opacity: 0.85;
 }
 
 .seat-list,
@@ -232,25 +261,11 @@ button:disabled {
   font-size: 12px;
 }
 
-.card-face {
-  position: absolute;
-  inset: 18px 12px;
-  border: 1px solid currentColor;
-  border-radius: 6px;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: 2px;
-  background: rgba(0, 0, 0, 0.03);
-}
-
-.card-face b {
-  font-size: 22px;
-}
-
-.card-face i {
-  font-size: 20px;
+.card-image {
+  width: 100%;
+  height: 100%;
+  display: block;
+  object-fit: cover;
 }
 
 .chat-log {

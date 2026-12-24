@@ -118,7 +118,7 @@ function attachRegistered(client: Client, player: { id: string; name: string; to
 
 function requireRegistered(client: Client): boolean {
   if (client.registered) return true;
-  send(client.socket, { type: "error", error: "اول ثبت نام کنید" });
+  send(client.socket, { type: "error", error: "اول ثبت‌نام کنید" });
   return false;
 }
 
@@ -158,7 +158,7 @@ function handleMessage(client: Client, raw: string) {
     const token = String(message.token ?? "");
     const player = findByToken(token);
     if (!player) {
-      send(client.socket, { type: "error", error: "نشست پیدا نشد؛ دوباره ثبت نام کنید" });
+      send(client.socket, { type: "error", error: "نشست پیدا نشد؛ دوباره ثبت‌نام کنید" });
       return;
     }
     attachRegistered(client, player);
@@ -316,7 +316,7 @@ function handleMessage(client: Client, raw: string) {
   if (type === "nextDeal") {
     if (!room.game) return;
     if (client.id !== room.hostId) {
-      send(client.socket, { type: "error", error: "فقط میزبان نوبت بعد را شروع می‌کند" });
+      send(client.socket, { type: "error", error: "فقط میزبان نوبت پخش بعد را شروع می‌کند" });
       return;
     }
     const result = room.game.continueAfterDeal();

@@ -208,7 +208,7 @@ export class ExactGame {
   }
 
   continueAfterDeal(): GameResult {
-    if (this.phase !== "dealEnd") return fail("نوبت هنوز تمام نشده است");
+    if (this.phase !== "dealEnd") return fail("نوبت پخش هنوز تمام نشده است");
     if (this.dealIndex + 1 >= this.totalDeals) {
       this.finishGame();
       return { ok: true };
