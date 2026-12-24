@@ -1,0 +1,401 @@
+import { createServer } from "node:http";
+import { readFileSync, existsSync } from "node:fs";
+import { extname, join } from "node:path";
+import { fileURLToPath } from "node:url";
+import { WebSocketServer, type WebSocket } from "ws";
+import { stepBot } from "../shared/bot";
+import { ExactGame } from "../shared/engine";
+import { toPlayerView } from "../shared/view";
+import {
+  ALLOWED_PLAYER_COUNTS,
+  type Card,
+  type ChatMessage,
+  type Suit,
+} from "../shared/types";
+import { findByName, findByToken, registerPlayer } from "./store";
+
+const PORT = Number(process.env.PORT ?? 3001);
+const ROOT = fileURLToPath(new URL("../..", import.meta.url));
+const DIST = join(ROOT, "dist");
+
+type Client = {
+  id: string;
+  name: string;
+  token: string | null;
+  registered: boolean;
+  roomCode: string | null;
+  socket: WebSocket;
+};
+
+type Room = {
+  code: string;
+  hostId: string;
+  playerCount: number;
+  rounds: number;
+  players: { id: string; name: string; isBot: boolean }[];
+  game: ExactGame | null;
+  chat: ChatMessage[];
+  botTimer: ReturnType<typeof setTimeout> | null;
+};
+
+const BOT_DELAY_MS = Number(process.env.BOT_DELAY_MS ?? 850);
+
+const clients = new Map<WebSocket, Client>();
+const rooms = new Map<string, Room>();
+
+function uid(prefix: string): string {
+  return `${prefix}_${Math.random().toString(36).slice(2, 10)}`;
+}
+
+function roomCode(): string {
+  const alphabet = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+  let code = "";
+  for (let i = 0; i < 4; i += 1) {
+    code += alphabet[Math.floor(Math.random() * alphabet.length)];
+  }
+  return rooms.has(code) ? roomCode() : code;
+}
+
+function send(socket: WebSocket, payload: unknown) {
+  if (socket.readyState === socket.OPEN) {
+    socket.send(JSON.stringify(payload));
+  }
+}
+
+function broadcastRoom(room: Room) {
+  for (const client of clients.values()) {
+    if (client.roomCode !== room.code) continue;
+    send(client.socket, {
+      type: "state",
+      view: toPlayerView({
+        roomCode: room.code,
+        hostId: room.hostId,
+        you: client.id,
+        game: room.game,
+        lobbyPlayers: room.players,
+        playerCount: room.playerCount,
+        rounds: room.rounds,
+        chat: room.chat,
+      }),
+    });
+  }
+}
+
+function getRoom(client: Client): Room | null {
+  if (!client.roomCode) return null;
+  return rooms.get(client.roomCode) ?? null;
+}
+
+function findRoomByPlayer(playerId: string): Room | null {
+  for (const room of rooms.values()) {
+    if (room.players.some((player) => player.id === playerId)) return room;
+  }
+  return null;
+}
+
+function attachRegistered(client: Client, player: { id: string; name: string; token: string }) {
+  for (const other of clients.values()) {
+    if (other !== client && other.id === player.id) {
+      other.registered = false;
+      other.roomCode = null;
+      send(other.socket, { type: "error", error: "این حساب از جای دیگر وارد شد" });
+    }
+  }
+  client.id = player.id;
+  client.name = player.name;
+  client.token = player.token;
+  client.registered = true;
+  const room = findRoomByPlayer(player.id);
+  client.roomCode = room?.code ?? null;
+  send(client.socket, {
+    type: "registered",
+    id: player.id,
+    name: player.name,
+    token: player.token,
+  });
+  if (room) broadcastRoom(room);
+}
+
+function requireRegistered(client: Client): boolean {
+  if (client.registered) return true;
+  send(client.socket, { type: "error", error: "اول ثبت نام کنید" });
+  return false;
+}
+
+function currentIsBot(room: Room): boolean {
+  if (!room.game?.currentPlayerId) return false;
+  return Boolean(room.game.players.find((player) => player.id === room.game?.currentPlayerId)?.isBot);
+}
+
+function scheduleBots(room: Room) {
+  if (room.botTimer || !room.game || !currentIsBot(room)) return;
+  room.botTimer = setTimeout(() => {
+    room.botTimer = null;
+    if (!room.game) return;
+    stepBot(room.game);
+    broadcastRoom(room);
+    scheduleBots(room);
+  }, BOT_DELAY_MS);
+}
+
+function pushState(room: Room) {
+  broadcastRoom(room);
+  scheduleBots(room);
+}
+
+function handleMessage(client: Client, raw: string) {
+  let message: Record<string, unknown>;
+  try {
+    message = JSON.parse(raw) as Record<string, unknown>;
+  } catch {
+    send(client.socket, { type: "error", error: "پیام نامعتبر است" });
+    return;
+  }
+
+  const type = String(message.type ?? "");
+
+  if (type === "resume") {
+    const token = String(message.token ?? "");
+    const player = findByToken(token);
+    if (!player) {
+      send(client.socket, { type: "error", error: "نشست پیدا نشد؛ دوباره ثبت نام کنید" });
+      return;
+    }
+    attachRegistered(client, player);
+    return;
+  }
+
+  if (type === "register") {
+    const result = registerPlayer(String(message.name ?? ""));
+    if (!result.ok) {
+      send(client.socket, { type: "error", error: result.error });
+      return;
+    }
+    attachRegistered(client, result.player);
+    return;
+  }
+
+  if (type === "login") {
+    const player = findByName(String(message.name ?? ""));
+    if (!player) {
+      send(client.socket, { type: "error", error: "این نام ثبت نشده است" });
+      return;
+    }
+    attachRegistered(client, player);
+    return;
+  }
+
+  if (type === "create") {
+    if (!requireRegistered(client)) return;
+    const playerCount = Number(message.playerCount ?? 4);
+    const rounds = Number(message.rounds ?? 1);
+    if (!ALLOWED_PLAYER_COUNTS.includes(playerCount)) {
+      send(client.socket, { type: "error", error: "تعداد بازیکن پشتیبانی نمی‌شود" });
+      return;
+    }
+    if (!Number.isInteger(rounds) || rounds < 1 || rounds > 8) {
+      send(client.socket, { type: "error", error: "تعداد دور نامعتبر است" });
+      return;
+    }
+    const room: Room = {
+      code: roomCode(),
+      hostId: client.id,
+      playerCount,
+      rounds,
+      players: [{ id: client.id, name: client.name, isBot: false }],
+      game: null,
+      chat: [],
+      botTimer: null,
+    };
+    rooms.set(room.code, room);
+    client.roomCode = room.code;
+    broadcastRoom(room);
+    return;
+  }
+
+  if (type === "join") {
+    if (!requireRegistered(client)) return;
+    const code = String(message.code ?? "").trim().toUpperCase();
+    const room = rooms.get(code);
+    if (!room) {
+      send(client.socket, { type: "error", error: "میز پیدا نشد" });
+      return;
+    }
+    if (room.game) {
+      send(client.socket, { type: "error", error: "بازی این میز شروع شده است" });
+      return;
+    }
+    if (room.players.some((player) => player.id === client.id)) {
+      client.roomCode = room.code;
+      broadcastRoom(room);
+      return;
+    }
+    if (room.players.length >= room.playerCount) {
+      send(client.socket, { type: "error", error: "میز پر است" });
+      return;
+    }
+    room.players.push({ id: client.id, name: client.name, isBot: false });
+    client.roomCode = room.code;
+    broadcastRoom(room);
+    return;
+  }
+
+  const room = getRoom(client);
+  if (!room) {
+    send(client.socket, { type: "error", error: "اول وارد میز شوید" });
+    return;
+  }
+
+  if (type === "fillBots") {
+    if (client.id !== room.hostId || room.game) {
+      send(client.socket, { type: "error", error: "فقط میزبان می‌تواند ربات اضافه کند" });
+      return;
+    }
+    let n = 1;
+    while (room.players.length < room.playerCount) {
+      room.players.push({ id: uid("bot"), name: `ربات ${n}`, isBot: true });
+      n += 1;
+    }
+    broadcastRoom(room);
+    return;
+  }
+
+  if (type === "start") {
+    if (client.id !== room.hostId) {
+      send(client.socket, { type: "error", error: "فقط میزبان بازی را شروع می‌کند" });
+      return;
+    }
+    if (room.players.length !== room.playerCount) {
+      send(client.socket, { type: "error", error: "میز هنوز کامل نیست" });
+      return;
+    }
+    room.game = new ExactGame(room.players, room.rounds);
+    const started = room.game.start();
+    if (!started.ok) {
+      send(client.socket, { type: "error", error: started.error });
+      return;
+    }
+    pushState(room);
+    return;
+  }
+
+  if (type === "trump") {
+    if (!room.game) return;
+    const result = room.game.chooseTrump(client.id, message.suit as Suit);
+    if (!result.ok) {
+      send(client.socket, { type: "error", error: result.error });
+      return;
+    }
+    pushState(room);
+    return;
+  }
+
+  if (type === "bid") {
+    if (!room.game) return;
+    const result = room.game.bid(client.id, Number(message.value));
+    if (!result.ok) {
+      send(client.socket, { type: "error", error: result.error });
+      return;
+    }
+    pushState(room);
+    return;
+  }
+
+  if (type === "play") {
+    if (!room.game) return;
+    const card = message.card as Card;
+    const result = room.game.playCard(client.id, card);
+    if (!result.ok) {
+      send(client.socket, { type: "error", error: result.error });
+      return;
+    }
+    pushState(room);
+    return;
+  }
+
+  if (type === "nextDeal") {
+    if (!room.game) return;
+    if (client.id !== room.hostId) {
+      send(client.socket, { type: "error", error: "فقط میزبان نوبت بعد را شروع می‌کند" });
+      return;
+    }
+    const result = room.game.continueAfterDeal();
+    if (!result.ok) {
+      send(client.socket, { type: "error", error: result.error });
+      return;
+    }
+    pushState(room);
+    return;
+  }
+
+  if (type === "chat") {
+    const text = String(message.text ?? "").trim().slice(0, 200);
+    if (!text) return;
+    room.chat.push({
+      id: uid("msg"),
+      playerId: client.id,
+      name: client.name,
+      text,
+      at: Date.now(),
+    });
+    room.chat = room.chat.slice(-80);
+    broadcastRoom(room);
+  }
+}
+
+const MIME: Record<string, string> = {
+  ".html": "text/html; charset=utf-8",
+  ".js": "text/javascript; charset=utf-8",
+  ".css": "text/css; charset=utf-8",
+  ".svg": "image/svg+xml",
+  ".json": "application/json",
+};
+
+const server = createServer((req, res) => {
+  if (req.url === "/api/health") {
+    res.writeHead(200, { "content-type": "application/json" });
+    res.end(JSON.stringify({ ok: true }));
+    return;
+  }
+
+  if (!existsSync(DIST)) {
+    res.writeHead(200, { "content-type": "text/plain; charset=utf-8" });
+    res.end("Exact server is running");
+    return;
+  }
+
+  const urlPath = req.url === "/" ? "/index.html" : (req.url ?? "/index.html");
+  const filePath = join(DIST, urlPath.replace(/\?.*$/, ""));
+  if (!filePath.startsWith(DIST) || !existsSync(filePath)) {
+    const index = join(DIST, "index.html");
+    res.writeHead(200, { "content-type": "text/html; charset=utf-8" });
+    res.end(readFileSync(index));
+    return;
+  }
+  res.writeHead(200, { "content-type": MIME[extname(filePath)] ?? "application/octet-stream" });
+  res.end(readFileSync(filePath));
+});
+
+const wss = new WebSocketServer({ server, path: "/ws" });
+
+wss.on("connection", (socket) => {
+  const client: Client = {
+    id: uid("p"),
+    name: "بازیکن",
+    token: null,
+    registered: false,
+    roomCode: null,
+    socket,
+  };
+  clients.set(socket, client);
+  send(socket, { type: "welcome", id: client.id });
+
+  socket.on("message", (data) => handleMessage(client, String(data)));
+  socket.on("close", () => {
+    clients.delete(socket);
+  });
+});
+
+server.listen(PORT, "0.0.0.0", () => {
+  console.log(`Exact server http://0.0.0.0:${PORT}`);
+});

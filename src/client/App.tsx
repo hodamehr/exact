@@ -1,0 +1,403 @@
+import { FormEvent, useEffect, useMemo, useRef, useState } from "react";
+import { cardId, SUIT_LABEL, SUIT_SYMBOL } from "../shared/cards";
+import { ALLOWED_PLAYER_COUNTS, PLAYER_TABLE, SUITS, type PlayerView } from "../shared/types";
+import { CardFace } from "./CardFace";
+import { setupTelegram } from "./telegram";
+
+type ServerMessage =
+  | { type: "welcome"; id: string }
+  | { type: "registered"; id: string; name: string; token: string }
+  | { type: "state"; view: PlayerView }
+  | { type: "error"; error: string };
+
+const TOKEN_KEY = "exact.token";
+
+function wsUrl(): string {
+  const protocol = location.protocol === "https:" ? "wss" : "ws";
+  return `${protocol}://${location.host}/ws`;
+}
+
+export function App() {
+  const telegramName = useMemo(() => setupTelegram(), []);
+  const [name, setName] = useState(telegramName ?? "");
+  const [playerName, setPlayerName] = useState("");
+  const [connected, setConnected] = useState(false);
+  const [view, setView] = useState<PlayerView | null>(null);
+  const [error, setError] = useState("");
+  const [joinCode, setJoinCode] = useState("");
+  const [playerCount, setPlayerCount] = useState(4);
+  const [rounds, setRounds] = useState(1);
+  const [chatText, setChatText] = useState("");
+  const socketRef = useRef<WebSocket | null>(null);
+  const chatEndRef = useRef<HTMLDivElement | null>(null);
+
+  useEffect(() => {
+    const socket = new WebSocket(wsUrl());
+    socketRef.current = socket;
+    socket.onopen = () => {
+      setConnected(true);
+      const token = localStorage.getItem(TOKEN_KEY);
+      if (token) socket.send(JSON.stringify({ type: "resume", token }));
+    };
+    socket.onclose = () => setConnected(false);
+    socket.onmessage = (event) => {
+      const message = JSON.parse(String(event.data)) as ServerMessage;
+      if (message.type === "registered") {
+        localStorage.setItem(TOKEN_KEY, message.token);
+        setPlayerName(message.name);
+        setName(message.name);
+      }
+      if (message.type === "state") setView(message.view);
+      if (message.type === "error") setError(message.error);
+    };
+    return () => socket.close();
+  }, []);
+
+  useEffect(() => {
+    chatEndRef.current?.scrollIntoView({ behavior: "smooth" });
+  }, [view?.chat.length]);
+
+  function send(payload: unknown) {
+    setError("");
+    socketRef.current?.send(JSON.stringify(payload));
+  }
+
+  function register(event: FormEvent) {
+    event.preventDefault();
+    send({ type: "register", name });
+  }
+
+  function login(event: FormEvent) {
+    event.preventDefault();
+    send({ type: "login", name });
+  }
+
+  if (!connected) {
+    return <main className="shell center">در حال اتصال...</main>;
+  }
+
+  if (!playerName) {
+    return (
+      <main className="shell">
+        <section className="panel">
+          <h1>اگزکت</h1>
+          <p className="motto">دقیق بگو، دقیق بگیر</p>
+          <p>هر بازیکن اول ثبت نام می‌کند.</p>
+          <form onSubmit={register} className="stack">
+            <label>
+              نام
+              <input value={name} onChange={(event) => setName(event.target.value)} maxLength={24} />
+            </label>
+            <button type="submit">ثبت نام</button>
+          </form>
+          <form onSubmit={login} className="stack">
+            <button type="submit">ورود با همین نام</button>
+          </form>
+          {error && <p className="error">{error}</p>}
+        </section>
+      </main>
+    );
+  }
+
+  if (!view) {
+    const table = PLAYER_TABLE[playerCount];
+    return (
+      <main className="shell">
+        <section className="panel">
+          <h1>اگزکت</h1>
+          <p>سلام {playerName}</p>
+          <form
+            className="stack"
+            onSubmit={(event) => {
+              event.preventDefault();
+              send({ type: "create", playerCount, rounds });
+            }}
+          >
+            <label>
+              تعداد بازیکن
+              <select value={playerCount} onChange={(event) => setPlayerCount(Number(event.target.value))}>
+                {ALLOWED_PLAYER_COUNTS.map((count) => (
+                  <option key={count} value={count}>
+                    {count} نفره · {PLAYER_TABLE[count].cardsEach} برگ
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label>
+              تعداد دور
+              <select value={rounds} onChange={(event) => setRounds(Number(event.target.value))}>
+                {[1, 2, 3, 4].map((count) => (
+                  <option key={count} value={count}>
+                    {count} دور
+                  </option>
+                ))}
+              </select>
+            </label>
+            <p className="hint">
+              {playerCount} نفر، هر نفر {table.cardsEach} کارت
+              {table.twosRemoved > 0 ? `، ${table.twosRemoved} تا ۲ حذف می‌شود` : ""}
+            </p>
+            <button type="submit">ساخت میز</button>
+          </form>
+          <form
+            className="row"
+            onSubmit={(event) => {
+              event.preventDefault();
+              send({ type: "join", code: joinCode });
+            }}
+          >
+            <input
+              value={joinCode}
+              onChange={(event) => setJoinCode(event.target.value.toUpperCase())}
+              placeholder="کد میز"
+              maxLength={4}
+            />
+            <button type="submit">پیوستن</button>
+          </form>
+          {error && <p className="error">{error}</p>}
+        </section>
+      </main>
+    );
+  }
+
+  const you = view.players.find((player) => player.id === view.you);
+  const current = view.players.find((player) => player.id === view.currentPlayerId);
+  const ledSuit = view.currentTrick[0]?.card.suit ?? null;
+  const mustFollow = Boolean(
+    ledSuit && view.hand.some((card) => card.suit === ledSuit) && view.phase === "playing",
+  );
+  const rulerName = view.players.find((player) => player.id === view.rulerId)?.name ?? "—";
+  const nextRulerId =
+    view.dealNumber < view.totalDeals ? view.queue[view.dealNumber % view.playerCount] : null;
+  const nextRulerName = view.players.find((player) => player.id === nextRulerId)?.name ?? null;
+
+  return (
+    <main className="shell table-shell">
+      <header className="topbar">
+        <div>
+          <strong>اگزکت</strong>
+          <span>میز {view.roomCode}</span>
+        </div>
+        <div>
+          نوبت {view.dealNumber} از {view.totalDeals}
+        </div>
+      </header>
+
+      {error && <p className="error banner">{error}</p>}
+
+      {view.phase === "lobby" && (
+        <section className="panel">
+          <h2>انتظار برای بازیکن‌ها</h2>
+          <ul className="seat-list">
+            {view.players.map((player) => (
+              <li key={player.id}>
+                {player.name}
+                {player.id === view.hostId ? " · میزبان" : ""}
+              </li>
+            ))}
+          </ul>
+          <p>
+            {view.players.length} از {view.playerCount} نفر
+          </p>
+          {view.you === view.hostId && (
+            <div className="row">
+              <button type="button" onClick={() => send({ type: "fillBots" })}>
+                پر کردن با ربات
+              </button>
+              <button type="button" disabled={!view.canStart} onClick={() => send({ type: "start" })}>
+                شروع بازی
+              </button>
+            </div>
+          )}
+        </section>
+      )}
+
+      {view.phase !== "lobby" && (
+        <>
+          <section className="status">
+            <div>نوبت پخش {view.dealNumber}: حاکم {rulerName}</div>
+            <div>حکم: {view.trump ? `${SUIT_SYMBOL[view.trump]} ${SUIT_LABEL[view.trump]}` : "—"}</div>
+            {view.removedTwoSuits.length > 0 && (
+              <div>۲های حذفی: {view.removedTwoSuits.map((suit) => SUIT_LABEL[suit]).join("، ")}</div>
+            )}
+            {current && view.phase !== "dealEnd" && view.phase !== "gameOver" && (
+              <div>نوبت: {current.name}</div>
+            )}
+          </section>
+
+          <section className="players">
+            {view.players.map((player) => (
+              <article key={player.id} className={player.id === view.currentPlayerId ? "seat active" : "seat"}>
+                <strong>{player.name}</strong>
+                <span>اعلام {player.bid ?? "—"}</span>
+                <span>گرفته {player.taken}</span>
+                <span>امتیاز {player.score}</span>
+              </article>
+            ))}
+          </section>
+
+          <section className="trick">
+            {view.phase === "playing" && (
+              <p className="hint">
+                {ledSuit
+                  ? `خال زمینه: ${SUIT_SYMBOL[ledSuit]} ${SUIT_LABEL[ledSuit]}`
+                  : "شروع دست با هر کارتی آزاد است"}
+              </p>
+            )}
+            {(view.currentTrick.length > 0 ? view.currentTrick : view.lastTrick?.plays ?? []).map((play) => (
+              <div key={`${play.playerId}-${cardId(play.card)}`} className="played">
+                <small>{view.players.find((player) => player.id === play.playerId)?.name}</small>
+                <CardFace card={play.card} />
+              </div>
+            ))}
+            {view.lastTrick && view.currentTrick.length === 0 && view.phase === "playing" && (
+              <p>برنده دست: {view.players.find((player) => player.id === view.lastTrick?.winnerId)?.name}</p>
+            )}
+          </section>
+
+          {view.phase === "trump" && view.you === view.rulerId && (
+            <section className="panel">
+              <h2>حکم را انتخاب کنید</h2>
+              <p className="hint">شما حاکم نوبت پخش {view.dealNumber} هستید. هر چهار خال قابل انتخاب است.</p>
+              <div className="suit-row">
+                {SUITS.map((suit) => (
+                  <button key={suit} type="button" className="suit-btn" onClick={() => send({ type: "trump", suit })}>
+                    <b>{SUIT_SYMBOL[suit]}</b>
+                    <span>{SUIT_LABEL[suit]}</span>
+                  </button>
+                ))}
+              </div>
+            </section>
+          )}
+
+          {view.phase === "trump" && view.you !== view.rulerId && (
+            <section className="panel">
+              <h2>حاکم این نوبت {rulerName} است</h2>
+              <p className="hint">فقط حاکم حکم را انتخاب می‌کند. بعد نوبت اعلام می‌رسد.</p>
+            </section>
+          )}
+
+          {view.phase === "bidding" && view.you === view.currentPlayerId && (
+            <section className="panel">
+              <h2>چند دست می‌گیرید؟</h2>
+              {view.forbiddenBid !== null && <p>عدد ممنوع: {view.forbiddenBid}</p>}
+              <div className="bid-grid">
+                {Array.from({ length: view.cardsEach + 1 }, (_, value) => (
+                  <button
+                    key={value}
+                    type="button"
+                    disabled={view.forbiddenBid === value}
+                    onClick={() => send({ type: "bid", value })}
+                  >
+                    {value}
+                  </button>
+                ))}
+              </div>
+            </section>
+          )}
+
+          {(view.phase === "dealEnd" || view.phase === "gameOver") && view.lastDealScores && (
+            <section className="panel">
+              <h2>{view.phase === "gameOver" ? "پایان بازی" : "امتیاز این نوبت"}</h2>
+              <ul>
+                {view.lastDealScores.map((row) => (
+                  <li key={row.playerId}>
+                    {view.players.find((player) => player.id === row.playerId)?.name}: اعلام {row.bid}، گرفته{" "}
+                    {row.taken}، امتیاز {row.points}
+                  </li>
+                ))}
+              </ul>
+              {view.phase === "gameOver" && (
+                <p>
+                  برنده:{" "}
+                  {view.winnerIds
+                    .map((id) => view.players.find((player) => player.id === id)?.name)
+                    .join("، ")}
+                </p>
+              )}
+              {view.phase === "dealEnd" && nextRulerName && (
+                <p>حاکم نوبت بعد: {nextRulerName}</p>
+              )}
+              {view.phase === "dealEnd" && view.you === view.hostId && (
+                <button type="button" onClick={() => send({ type: "nextDeal" })}>
+                  نوبت بعد
+                </button>
+              )}
+            </section>
+          )}
+
+          {view.phase === "playing" && view.you === view.currentPlayerId && (
+            <p className="hint">
+              {mustFollow && ledSuit
+                ? `باید ${SUIT_LABEL[ledSuit]} بازی کنید، چون این خال را دارید.`
+                : ledSuit
+                  ? `${SUIT_LABEL[ledSuit]} ندارید؛ هر کارتی می‌توانید بازی کنید.`
+                  : "هر کارتی از دستتان می‌توانید بازی کنید."}
+            </p>
+          )}
+
+          <section className="hand">
+            {view.hand.map((card) => {
+              const legal = view.legalCards.some((item) => item.suit === card.suit && item.rank === card.rank);
+              const canPlay = view.phase === "playing" && view.you === view.currentPlayerId && legal;
+              const blocked = view.phase === "playing" && view.you === view.currentPlayerId && !legal;
+              return (
+                <button
+                  key={cardId(card)}
+                  type="button"
+                  className="card-btn"
+                  onClick={() => {
+                    if (canPlay) {
+                      send({ type: "play", card });
+                      return;
+                    }
+                    if (view.phase !== "playing") return;
+                    if (view.you !== view.currentPlayerId) {
+                      setError("الان نوبت شما نیست");
+                      return;
+                    }
+                    if (ledSuit) {
+                      setError(`باید ${SUIT_LABEL[ledSuit]} بازی کنید`);
+                    }
+                  }}
+                >
+                  <CardFace card={card} dim={blocked} />
+                </button>
+              );
+            })}
+          </section>
+          {you && <p className="you-line">دست شما · {you.cardsLeft} کارت</p>}
+        </>
+      )}
+
+      <section className="chat">
+        <h2>چت میز</h2>
+        <div className="chat-log">
+          {view.chat.map((message) => (
+            <p key={message.id}>
+              <strong>{message.name}: </strong>
+              {message.text}
+            </p>
+          ))}
+          <div ref={chatEndRef} />
+        </div>
+        <form
+          className="row"
+          onSubmit={(event) => {
+            event.preventDefault();
+            send({ type: "chat", text: chatText });
+            setChatText("");
+          }}
+        >
+          <input
+            value={chatText}
+            onChange={(event) => setChatText(event.target.value)}
+            placeholder="کل‌کل آزاد است؛ کارت را لو ندهید"
+            maxLength={200}
+          />
+          <button type="submit">ارسال</button>
+        </form>
+      </section>
+    </main>
+  );
+}
