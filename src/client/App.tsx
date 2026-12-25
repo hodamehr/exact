@@ -502,12 +502,6 @@ export function App() {
   );
   const shownPlays = view.currentTrick.length > 0 ? view.currentTrick : trickReveal ? (view.lastTrick?.plays ?? []) : [];
 
-  const lobbySeats = Array.from({ length: view.playerCount }, (_, index) => {
-    const hostSeat = view.players.find((player) => player.id === view.hostId)?.seat ?? 0;
-    const seat = (hostSeat + index) % view.playerCount;
-    return view.players.find((player) => player.seat === seat) ?? null;
-  });
-
   return (
     <main className={view.phase === "lobby" ? "shell lobby-shell" : `shell table-shell cards-${prefs.cardSize}`}>
       {view.phase === "lobby" ? (
@@ -714,23 +708,6 @@ export function App() {
       {view.phase === "lobby" && (
         <section className="lobby-board">
           <img className="lobby-logo" src="/logo.png" alt="EXACT" width={170} />
-          <div className={`lobby-table seats-${view.playerCount}`}>
-            <span className="lobby-spade">♠</span>
-            {lobbySeats.map((player, index) => {
-              const angle = (-90 + (360 / view.playerCount) * index) * (Math.PI / 180);
-              const left = 50 + 46 * Math.cos(angle);
-              const top = 50 + 40 * Math.sin(angle);
-              return (
-                <div
-                  key={player?.id ?? `empty-${index}`}
-                  className={`lobby-seat${player ? " filled" : ""}`}
-                  style={{ left: `${left}%`, top: `${top}%` }}
-                >
-                  <span className="lobby-seat-name">{player ? player.name : "در انتظار بازیکن"}</span>
-                </div>
-              );
-            })}
-          </div>
           {joinNotice && <p className="join-notice">{joinNotice}</p>}
           <div className="lobby-invite">
             <button type="button" className="lobby-invite-side" onClick={() => void copyInvite()}>
@@ -802,10 +779,6 @@ export function App() {
               ))}
             </ul>
           )}
-          <p className="lobby-share-hint">
-            <Icon name="share" />
-            لینک بازی را با دوستان خود به اشتراک بگذارید
-          </p>
           <button type="button" className="text-button lobby-leave" onClick={() => send({ type: "leave" })}>
             میز جدید بسازم
           </button>

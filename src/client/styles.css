@@ -570,8 +570,8 @@ label.check input {
   margin: 8px 0;
   padding: 8px 10px;
   border-radius: 10px;
-  background: rgba(216, 177, 90, 0.18);
-  color: #f0d48a;
+  background: rgba(29, 74, 60, 0.12);
+  color: #1d4a3c;
   font-weight: 700;
 }
 
@@ -679,56 +679,6 @@ input.invite-link {
   background: transparent;
 }
 
-.lobby-table {
-  position: relative;
-  width: min(100%, 360px);
-  height: 250px;
-  margin: 18px 0 8px;
-}
-
-.lobby-spade {
-  position: absolute;
-  left: 50%;
-  top: 50%;
-  transform: translate(-50%, -50%);
-  color: rgba(29, 74, 60, 0.22);
-  font-size: 56px;
-  line-height: 1;
-}
-
-.lobby-seat {
-  position: absolute;
-  transform: translate(-50%, -50%);
-  display: grid;
-  justify-items: center;
-  gap: 4px;
-  width: 92px;
-}
-
-.lobby-seat-name {
-  color: #54796c;
-  font-size: 13px;
-  font-weight: 600;
-  max-width: 92px;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.lobby-seat.filled .lobby-seat-name {
-  color: #1d4a3c;
-  font-size: 15px;
-  font-weight: 700;
-}
-
-.lobby-table.seats-7 .lobby-seat,
-.lobby-table.seats-8 .lobby-seat,
-.lobby-table.seats-10 .lobby-seat,
-.lobby-table.seats-12 .lobby-seat,
-.lobby-table.seats-13 .lobby-seat {
-  width: 72px;
-}
-
 .lobby-invite {
   width: min(100%, 360px);
   min-height: 56px;
@@ -807,15 +757,6 @@ input.invite-link {
   border: 1px solid #d6b15e;
   border-radius: 12px;
   color: #1d4a3c;
-}
-
-.lobby-share-hint {
-  margin: 4px 0 0;
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  color: #54796c;
-  font-size: 12px;
 }
 
 .lobby-leave {
