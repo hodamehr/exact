@@ -82,7 +82,9 @@ export function App() {
   const [playerCount, setPlayerCount] = useState(4);
   const [rounds, setRounds] = useState(1);
   const [chatText, setChatText] = useState("");
+  const [chatFull, setChatFull] = useState(false);
   const socketRef = useRef<WebSocket | null>(null);
+  const chatLogRef = useRef<HTMLDivElement | null>(null);
   const chatEndRef = useRef<HTMLDivElement | null>(null);
   const nameRef = useRef(name);
   const pendingRef = useRef<
@@ -190,8 +192,22 @@ export function App() {
   }, []);
 
   useEffect(() => {
-    chatEndRef.current?.scrollIntoView({ behavior: "smooth" });
-  }, [view?.chat.length]);
+    const log = chatLogRef.current;
+    if (log) log.scrollTop = log.scrollHeight;
+  }, [view?.chat.length, chatFull]);
+
+  useEffect(() => {
+    if (!chatFull) return;
+    const previous = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    return () => {
+      document.body.style.overflow = previous;
+    };
+  }, [chatFull]);
+
+  useEffect(() => {
+    if (!view) setChatFull(false);
+  }, [view]);
 
   useEffect(() => {
     if (!view?.roomCode) return;
@@ -780,12 +796,12 @@ export function App() {
               <small>نوبت پخش</small>
               <b>{view.trump ? SUIT_LABEL[view.trump] : "—"}</b>
             </div>
-            <div>
-              <Icon name="clock" />
+            <div className="ruler-mark">
+              <Icon name="crown" />
               <b>حاکم {rulerName}</b>
             </div>
             <div>
-              <Icon name="crown" />
+              <Icon name="clock" />
               <small>نوبت</small>
               <b>{current?.name ?? "—"}</b>
             </div>
@@ -852,13 +868,14 @@ export function App() {
                 const classes = [
                   "seat",
                   player.id === view.you ? "you" : "",
+                  player.id === view.rulerId ? "ruler" : "",
                   player.id === view.currentPlayerId ? "active" : "",
                 ]
                   .filter(Boolean)
                   .join(" ");
                 return (
                   <span key={player.id} className={classes}>
-                    {player.id === view.you ? <Icon name="crown" /> : null}
+                    {player.id === view.rulerId ? <Icon name="crown" /> : null}
                     <b>{player.name}</b>
                     {player.bid !== null && (
                       <span>
@@ -978,18 +995,27 @@ export function App() {
         </>
       )}
 
-      <section className="chat">
-        {view.chat.length > 0 && (
-          <div className="chat-log">
-            {view.chat.map((message) => (
-              <p key={message.id}>
-                <strong>{message.name}: </strong>
-                {message.text}
-              </p>
-            ))}
-            <div ref={chatEndRef} />
-          </div>
-        )}
+      <section className={chatFull ? "chat chat-full" : "chat"}>
+        <div className="chat-bar">
+          <button
+            type="button"
+            className="chat-expand"
+            aria-label={chatFull ? "بستن تمام‌صفحه" : "چت تمام‌صفحه"}
+            title={chatFull ? "بستن تمام‌صفحه" : "چت تمام‌صفحه"}
+            onClick={() => setChatFull((open) => !open)}
+          >
+            <Icon name={chatFull ? "close" : "expand"} />
+          </button>
+        </div>
+        <div className="chat-log" ref={chatLogRef}>
+          {view.chat.map((message) => (
+            <p key={message.id}>
+              <strong>{message.name}: </strong>
+              {message.text}
+            </p>
+          ))}
+          <div ref={chatEndRef} />
+        </div>
         <form
           className="chat-compose"
           onSubmit={(event) => {

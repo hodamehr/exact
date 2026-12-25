@@ -525,9 +525,58 @@ label.check input {
   object-fit: cover;
 }
 
+.chat {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.chat-bar {
+  display: flex;
+  justify-content: flex-start;
+}
+
+.chat-expand {
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  border-radius: 10px;
+  background: #1d4a3c;
+  color: #f5f1e8;
+  border: 1px solid #d6b15e;
+  display: grid;
+  place-items: center;
+}
+
+.chat-expand .icon {
+  width: 16px;
+  height: 16px;
+}
+
 .chat-log {
-  max-height: 160px;
+  height: 112px;
   overflow: auto;
+  min-height: 112px;
+}
+
+.chat-log p {
+  margin: 0 0 6px;
+}
+
+.chat-full {
+  position: fixed;
+  inset: 0;
+  z-index: 40;
+  margin: 0;
+  border-radius: 0;
+  padding: 16px;
+  height: 100dvh;
+}
+
+.chat-full .chat-log {
+  flex: 1;
+  height: auto;
+  min-height: 0;
 }
 
 .chat-compose {
@@ -870,6 +919,17 @@ input.invite-link {
   color: #1d4a3c;
   font-size: 16px;
   line-height: 1;
+}
+
+.table-status .ruler-mark .icon,
+.table-shell .seat.ruler .icon {
+  fill: #d6b15e;
+  stroke: #b8923e;
+}
+
+.table-shell .seat.you.ruler .icon {
+  fill: #1d4a3c;
+  stroke: #1d4a3c;
 }
 
 .table-status .icon {
