@@ -605,6 +605,7 @@ export function App() {
 
       {showSettings && (
         <section className="panel settings">
+          <div className="settings-body">
           <h2>تنظیمات من</h2>
           <p className="hint">این‌ها فقط صفحه خودتان را عوض می‌کند.</p>
           <label>
@@ -714,7 +715,8 @@ export function App() {
           </div>
             </>
           )}
-          <p className="credit">design by HVMehr</p>
+          </div>
+          <footer className="settings-footer">Design by HVMehr</footer>
         </section>
       )}
 

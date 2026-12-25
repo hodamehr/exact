@@ -293,8 +293,33 @@ button.home-choice-secondary {
 }
 
 .settings {
+  display: flex;
+  flex-direction: column;
+  gap: 0;
+  max-height: min(72vh, 640px);
+  padding: 0;
+  overflow: hidden;
+}
+
+.settings-body {
   display: grid;
   gap: 10px;
+  overflow: auto;
+  padding: 12px;
+  min-height: 0;
+}
+
+.settings-footer {
+  flex: 0 0 auto;
+  margin: 0;
+  padding: 10px 12px;
+  text-align: center;
+  border-top: 1px solid #d6b15e;
+  color: #54796c;
+  font-size: 12px;
+  letter-spacing: 0.04em;
+  direction: ltr;
+  background: inherit;
 }
 
 button.danger {
@@ -636,14 +661,6 @@ input.invite-link {
   font-size: 13px;
 }
 
-.credit {
-  margin: 4px 0 0;
-  text-align: center;
-  opacity: 0.55;
-  font-size: 12px;
-  letter-spacing: 0.04em;
-  direction: ltr;
-}
 
 .lobby-shell {
   background: #f5f1e8;
