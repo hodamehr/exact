@@ -272,8 +272,15 @@ function handleMessage(client: Client, raw: string) {
     }
     attachRegistered(client, player);
     const wanted = String(message.room ?? "").trim().toUpperCase();
-    if (wanted) enterRoom(client, wanted);
-    else leaveRoom(client, true);
+    if (wanted) {
+      enterRoom(client, wanted);
+      return;
+    }
+    const seated = findRoomByPlayer(client.id);
+    if (seated) {
+      client.roomCode = seated.code;
+      broadcastRoom(seated);
+    }
     return;
   }
 

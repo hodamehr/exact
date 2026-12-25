@@ -4,7 +4,7 @@ import { ALLOWED_PLAYER_COUNTS, PLAYER_TABLE, SUITS, type Card, type PlayerView 
 import { CardFace } from "./CardFace";
 import { fa } from "./fa";
 import { normalizeRoomCode } from "../shared/room";
-import { setupTelegram, shareTelegramLink, telegramStartRoom } from "./telegram";
+import { setupTelegram, telegramStartRoom } from "./telegram";
 import { loadPrefs, playTurnSound, savePrefs, vibrateTurn, type PersonalPrefs } from "./prefs";
 import { Rules } from "./Rules";
 
@@ -54,6 +54,9 @@ export function App() {
   const [error, setError] = useState("");
   const [joinCode, setJoinCode] = useState(roomFromUrl);
   const [copied, setCopied] = useState(false);
+  const [shareHint, setShareHint] = useState("");
+  const [joinNotice, setJoinNotice] = useState("");
+  const seenPlayersRef = useRef<string[]>([]);
   const [showCreate, setShowCreate] = useState(false);
   const [showSettings, setShowSettings] = useState(false);
   const [showRules, setShowRules] = useState(false);
@@ -130,6 +133,8 @@ export function App() {
           setView(null);
           setShowSettings(false);
           setShowRules(false);
+          setJoinNotice("");
+          setShareHint("");
           history.replaceState(null, "", "/");
           if (message.type === "closed") setError(message.error);
         }
@@ -187,28 +192,58 @@ export function App() {
     setSelectedCard(null);
   }, [view?.currentPlayerId, view?.phase, view?.currentTrick.length]);
 
-  async function copyInvite() {
-    if (!view?.roomCode) return;
+  useEffect(() => {
+    if (!view || view.phase !== "lobby") {
+      seenPlayersRef.current = view?.players.map((player) => player.id) ?? [];
+      if (!view) {
+        setJoinNotice("");
+        setShareHint("");
+      }
+      return;
+    }
+    const previous = seenPlayersRef.current;
+    const newcomers = view.players.filter((player) => player.id !== view.you && !previous.includes(player.id));
+    seenPlayersRef.current = view.players.map((player) => player.id);
+    if (previous.length === 0 || newcomers.length === 0) return;
+    setJoinNotice(`${newcomers.map((player) => player.name).join("، ")} وارد میز شد`);
+  }, [view]);
+
+  async function copyInvite(): Promise<boolean> {
+    if (!view?.roomCode) return false;
     const link = inviteLink(view.roomCode, telegramBot, telegramApp);
     try {
       await navigator.clipboard.writeText(link);
       setCopied(true);
       window.setTimeout(() => setCopied(false), 2000);
+      setError("");
+      return true;
     } catch {
+      const input = document.querySelector<HTMLInputElement>("input.invite-link");
+      if (input) {
+        input.focus();
+        input.select();
+        try {
+          if (document.execCommand("copy")) {
+            setCopied(true);
+            window.setTimeout(() => setCopied(false), 2000);
+            setError("");
+            return true;
+          }
+        } catch {
+          // Telegram WebView may block clipboard access.
+        }
+      }
       setError("کپی لینک انجام نشد؛ لینک را دستی بردارید");
+      return false;
     }
   }
 
-  function shareInvite() {
+  async function shareInvite() {
     if (!view?.roomCode) return;
-    const link = inviteLink(view.roomCode, telegramBot, telegramApp);
-    const text = `بیا اگزکت بازی کنیم. کد میز: ${view.roomCode}`;
-    if (shareTelegramLink(link, text)) return;
-    if (navigator.share) {
-      void navigator.share({ title: "اگزکت", text, url: link }).catch(() => undefined);
-      return;
+    const copiedLink = await copyInvite();
+    if (copiedLink) {
+      setShareHint("لینک کپی شد. میز شما همین‌جاست. لینک را در تلگرام برای دوستتان بفرستید.");
     }
-    void copyInvite();
   }
 
   function saveSettings() {
@@ -574,12 +609,14 @@ export function App() {
           <p>
             {fa(view.players.length)} از {fa(view.playerCount)} نفر
           </p>
-          <p className="hint">لینک را بفرستید تا دوستانتان بدون بستن بازی به همین میز بیایند.</p>
+          {joinNotice && <p className="join-notice">{joinNotice}</p>}
+          <p className="hint">لینک را کپی کنید و در تلگرام بفرستید. با این کار از میز خارج نمی‌شوید.</p>
+          {shareHint && <p className="join-notice">{shareHint}</p>}
           <div className="invite">
             <input className="invite-link" readOnly value={inviteLink(view.roomCode, telegramBot, telegramApp)} />
             <div className="row">
-              <button type="button" onClick={shareInvite}>
-                ارسال در تلگرام
+              <button type="button" onClick={() => void shareInvite()}>
+                کپی لینک برای ارسال
               </button>
               <button type="button" onClick={() => void copyInvite()}>
                 {copied ? "کپی شد" : "کپی لینک میز"}

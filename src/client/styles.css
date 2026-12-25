@@ -418,6 +418,15 @@ label.check input {
   opacity: 0.8;
 }
 
+.join-notice {
+  margin: 8px 0;
+  padding: 8px 10px;
+  border-radius: 10px;
+  background: rgba(216, 177, 90, 0.18);
+  color: #f0d48a;
+  font-weight: 700;
+}
+
 .invite {
   display: grid;
   gap: 8px;
