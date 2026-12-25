@@ -142,6 +142,11 @@ export class ExactGame {
     return this.queue[(rulerIndex - 1 + this.playerCount) % this.playerCount];
   }
 
+  renamePlayer(playerId: string, name: string) {
+    const player = this.players.find((item) => item.id === playerId);
+    if (player) player.name = name;
+  }
+
   start(): GameResult {
     if (this.phase !== "lobby") return fail("بازی شروع شده است");
     this.queue = shuffle(

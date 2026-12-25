@@ -1,10 +1,11 @@
 import { FormEvent, useEffect, useMemo, useRef, useState } from "react";
-import { cardId, SUIT_LABEL, SUIT_SYMBOL } from "../shared/cards";
-import { ALLOWED_PLAYER_COUNTS, PLAYER_TABLE, SUITS, type PlayerView } from "../shared/types";
+import { cardId, sortHand, SUIT_LABEL, SUIT_SYMBOL } from "../shared/cards";
+import { ALLOWED_PLAYER_COUNTS, PLAYER_TABLE, SUITS, type Card, type PlayerView } from "../shared/types";
 import { CardFace } from "./CardFace";
 import { fa } from "./fa";
 import { normalizeRoomCode } from "../shared/room";
 import { setupTelegram, shareTelegramLink, telegramStartRoom } from "./telegram";
+import { loadPrefs, playTurnSound, savePrefs, vibrateTurn, type PersonalPrefs } from "./prefs";
 
 type ServerMessage =
   | { type: "welcome"; id: string }
@@ -56,6 +57,9 @@ export function App() {
   const [showSettings, setShowSettings] = useState(false);
   const [settingsCount, setSettingsCount] = useState(4);
   const [settingsRounds, setSettingsRounds] = useState(1);
+  const [prefs, setPrefs] = useState<PersonalPrefs>(loadPrefs);
+  const [displayName, setDisplayName] = useState("");
+  const [selectedCard, setSelectedCard] = useState<string | null>(null);
   const invitedRoom = roomFromUrl();
   const autoJoinRef = useRef(false);
   const [playerCount, setPlayerCount] = useState(4);
@@ -105,6 +109,7 @@ export function App() {
           localStorage.setItem(TOKEN_KEY, message.token);
           setPlayerName(message.name);
           setName(message.name);
+          setDisplayName(message.name);
           const pending = pendingRef.current;
           pendingRef.current = null;
           if (pending?.type === "create") {
@@ -164,6 +169,21 @@ export function App() {
     send({ type: "join", code: invitedRoom });
   }, [connected, playerName, invitedRoom, view]);
 
+  useEffect(() => {
+    savePrefs(prefs);
+  }, [prefs]);
+
+  useEffect(() => {
+    if (!view || view.currentPlayerId !== view.you) return;
+    if (view.phase !== "playing" && view.phase !== "bidding" && view.phase !== "trump") return;
+    if (prefs.vibrate) vibrateTurn();
+    if (prefs.sound) playTurnSound();
+  }, [view?.currentPlayerId, view?.phase, view?.you, prefs.sound, prefs.vibrate]);
+
+  useEffect(() => {
+    setSelectedCard(null);
+  }, [view?.currentPlayerId, view?.phase, view?.currentTrick.length]);
+
   async function copyInvite() {
     if (!view?.roomCode) return;
     const link = inviteLink(view.roomCode, telegramBot, telegramApp);
@@ -190,6 +210,43 @@ export function App() {
 
   function saveSettings() {
     send({ type: "updateSettings", playerCount: settingsCount, rounds: settingsRounds });
+  }
+
+  function updatePrefs(patch: Partial<PersonalPrefs>) {
+    setPrefs((current) => ({ ...current, ...patch }));
+  }
+
+  function saveDisplayName() {
+    const next = displayName.trim();
+    if (next.length < 2) {
+      setError("نام باید حداقل ۲ حرف باشد");
+      return;
+    }
+    send({ type: "rename", name: next });
+  }
+
+  function playCard(card: Card) {
+    if (!view) return;
+    const legal = view.legalCards.some((item) => item.suit === card.suit && item.rank === card.rank);
+    const canPlay = view.phase === "playing" && view.you === view.currentPlayerId && legal;
+    if (!canPlay) {
+      if (view.phase !== "playing") return;
+      if (view.you !== view.currentPlayerId) {
+        setError("الان نوبت شما نیست");
+        return;
+      }
+      const ledSuit = view.currentTrick[0]?.card.suit ?? null;
+      if (ledSuit) setError(`باید ${SUIT_LABEL[ledSuit]} بازی کنید`);
+      return;
+    }
+    const id = cardId(card);
+    if (prefs.confirmPlay && selectedCard !== id) {
+      setSelectedCard(id);
+      setError("");
+      return;
+    }
+    setSelectedCard(null);
+    send({ type: "play", card });
   }
 
   function send(payload: unknown) {
@@ -325,9 +382,10 @@ export function App() {
   const nextRulerId =
     view.dealNumber < view.totalDeals ? view.queue[view.dealNumber % view.playerCount] : null;
   const nextRulerName = view.players.find((player) => player.id === nextRulerId)?.name ?? null;
+  const hand = sortHand(view.hand, prefs.handSort === "trump" ? view.trump : null);
 
   return (
-    <main className="shell table-shell">
+    <main className={`shell table-shell cards-${prefs.cardSize}`}>
       <header className="topbar">
         <div>
           <strong>اگزکت</strong>
@@ -337,20 +395,78 @@ export function App() {
           <span>
             نوبت پخش {fa(view.dealNumber)} از {fa(view.totalDeals)}
           </span>
-          {view.you === view.hostId && (
-            <button type="button" className="text-button" onClick={() => setShowSettings((open) => !open)}>
-              تنظیمات
-            </button>
-          )}
+          <button type="button" className="text-button" onClick={() => setShowSettings((open) => !open)}>
+            تنظیمات
+          </button>
         </div>
       </header>
 
       {error && <p className="error banner">{error}</p>}
 
-      {showSettings && view.you === view.hostId && (
+      {showSettings && (
         <section className="panel settings">
+          <h2>تنظیمات من</h2>
+          <p className="hint">این‌ها فقط صفحه خودتان را عوض می‌کند.</p>
+          <label>
+            نام نمایشی
+            <input value={displayName} onChange={(event) => setDisplayName(event.target.value)} maxLength={24} />
+          </label>
+          <button type="button" onClick={saveDisplayName}>
+            ذخیره نام
+          </button>
+          <label>
+            اندازه کارت
+            <select
+              value={prefs.cardSize}
+              onChange={(event) => updatePrefs({ cardSize: event.target.value as PersonalPrefs["cardSize"] })}
+            >
+              <option value="small">کوچک</option>
+              <option value="medium">معمولی</option>
+              <option value="large">بزرگ</option>
+            </select>
+          </label>
+          <label>
+            مرتب‌سازی دست
+            <select
+              value={prefs.handSort}
+              onChange={(event) => updatePrefs({ handSort: event.target.value as PersonalPrefs["handSort"] })}
+            >
+              <option value="suit">بر اساس خال</option>
+              <option value="trump">اول حکم</option>
+            </select>
+          </label>
+          <label className="check">
+            <input
+              type="checkbox"
+              checked={prefs.sound}
+              onChange={(event) => {
+                updatePrefs({ sound: event.target.checked });
+                if (event.target.checked) playTurnSound();
+              }}
+            />
+            صدا
+          </label>
+          <label className="check">
+            <input
+              type="checkbox"
+              checked={prefs.vibrate}
+              onChange={(event) => updatePrefs({ vibrate: event.target.checked })}
+            />
+            لرزش وقتی نوبت شماست
+          </label>
+          <label className="check">
+            <input
+              type="checkbox"
+              checked={prefs.confirmPlay}
+              onChange={(event) => updatePrefs({ confirmPlay: event.target.checked })}
+            />
+            تأیید قبل از بازی کارت
+          </label>
+
+          {view.you === view.hostId && (
+            <>
           <h2>تنظیمات میز</h2>
-          <p className="hint">این بخش فقط برای سازنده میز است. بعداً می‌توان تنظیمات بیشتری هم اینجا گذاشت.</p>
+          <p className="hint">این بخش فقط برای سازنده میز است.</p>
           <label>
             تعداد بازیکن
             <select
@@ -396,6 +512,8 @@ export function App() {
               بستن کامل بازی
             </button>
           </div>
+            </>
+          )}
           <p className="credit">design by HVMehr</p>
         </section>
       )}
@@ -572,11 +690,13 @@ export function App() {
 
           {view.phase === "playing" && view.you === view.currentPlayerId && (
             <p className="hint">
-              {mustFollow && ledSuit
-                ? `باید ${SUIT_LABEL[ledSuit]} بازی کنید، چون این خال را دارید.`
-                : ledSuit
-                  ? `${SUIT_LABEL[ledSuit]} ندارید؛ هر کارتی می‌توانید بازی کنید.`
-                  : "هر کارتی از دستتان می‌توانید بازی کنید."}
+              {prefs.confirmPlay && selectedCard
+                ? "برای بازی، دوباره روی همان کارت بزنید."
+                : mustFollow && ledSuit
+                  ? `باید ${SUIT_LABEL[ledSuit]} بازی کنید، چون این خال را دارید.`
+                  : ledSuit
+                    ? `${SUIT_LABEL[ledSuit]} ندارید؛ هر کارتی می‌توانید بازی کنید.`
+                    : "هر کارتی از دستتان می‌توانید بازی کنید."}
             </p>
           )}
 
@@ -585,29 +705,16 @@ export function App() {
           )}
 
           <section className="hand">
-            {view.hand.map((card) => {
+            {hand.map((card) => {
               const legal = view.legalCards.some((item) => item.suit === card.suit && item.rank === card.rank);
-              const canPlay = view.phase === "playing" && view.you === view.currentPlayerId && legal;
               const blocked = view.phase === "playing" && view.you === view.currentPlayerId && !legal;
+              const selected = selectedCard === cardId(card);
               return (
                 <button
                   key={cardId(card)}
                   type="button"
-                  className="card-btn"
-                  onClick={() => {
-                    if (canPlay) {
-                      send({ type: "play", card });
-                      return;
-                    }
-                    if (view.phase !== "playing") return;
-                    if (view.you !== view.currentPlayerId) {
-                      setError("الان نوبت شما نیست");
-                      return;
-                    }
-                    if (ledSuit) {
-                      setError(`باید ${SUIT_LABEL[ledSuit]} بازی کنید`);
-                    }
-                  }}
+                  className={selected ? "card-btn selected" : "card-btn"}
+                  onClick={() => playCard(card)}
                 >
                   <CardFace card={card} dim={blocked} />
                 </button>

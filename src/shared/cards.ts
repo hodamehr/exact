@@ -49,7 +49,7 @@ export function shuffle<T>(items: T[], random = Math.random): T[] {
   return next;
 }
 
-export function sortHand(hand: Card[]): Card[] {
+export function sortHand(hand: Card[], trump: Suit | null = null): Card[] {
   const suitOrder: Record<Suit, number> = {
     spades: 0,
     hearts: 1,
@@ -57,6 +57,11 @@ export function sortHand(hand: Card[]): Card[] {
     diamonds: 3,
   };
   return [...hand].sort((a, b) => {
+    if (trump) {
+      const aTrump = a.suit === trump ? 0 : 1;
+      const bTrump = b.suit === trump ? 0 : 1;
+      if (aTrump !== bTrump) return aTrump - bTrump;
+    }
     if (a.suit !== b.suit) return suitOrder[a.suit] - suitOrder[b.suit];
     return b.rank - a.rank;
   });

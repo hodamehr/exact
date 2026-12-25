@@ -40,6 +40,25 @@ export function findByName(name: string): RegisteredPlayer | null {
   return loadPlayers().find((player) => player.name.toLocaleLowerCase("fa") === key) ?? null;
 }
 
+export function renamePlayer(
+  id: string,
+  name: string,
+): { ok: true; player: RegisteredPlayer } | { ok: false; error: string } {
+  const clean = normalizeName(name);
+  if (clean.length < 2) return { ok: false, error: "نام باید حداقل ۲ حرف باشد" };
+  if (clean.length > 24) return { ok: false, error: "نام حداکثر ۲۴ حرف است" };
+  const players = loadPlayers();
+  const current = players.find((player) => player.id === id);
+  if (!current) return { ok: false, error: "بازیکن پیدا نشد" };
+  const taken = players.find(
+    (player) => player.id !== id && player.name.toLocaleLowerCase("fa") === clean.toLocaleLowerCase("fa"),
+  );
+  if (taken) return { ok: false, error: "این نام قبلاً ثبت شده است" };
+  current.name = clean;
+  savePlayers(players);
+  return { ok: true, player: current };
+}
+
 export function registerPlayer(name: string): { ok: true; player: RegisteredPlayer } | { ok: false; error: string } {
   const clean = normalizeName(name);
   if (clean.length < 2) return { ok: false, error: "نام باید حداقل ۲ حرف باشد" };

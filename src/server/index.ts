@@ -12,7 +12,7 @@ import {
   type ChatMessage,
   type Suit,
 } from "../shared/types";
-import { findByName, findByToken, registerPlayer } from "./store";
+import { findByName, findByToken, registerPlayer, renamePlayer } from "./store";
 import { loadEnvFile } from "./env";
 import {
   handleTelegramUpdate,
@@ -237,6 +237,29 @@ function handleMessage(client: Client, raw: string) {
     if (!requireRegistered(client)) return;
     leaveRoom(client, true);
     send(client.socket, { type: "left" });
+    return;
+  }
+
+  if (type === "rename") {
+    if (!requireRegistered(client)) return;
+    const result = renamePlayer(client.id, String(message.name ?? ""));
+    if (!result.ok) {
+      send(client.socket, { type: "error", error: result.error });
+      return;
+    }
+    client.name = result.player.name;
+    send(client.socket, {
+      type: "registered",
+      id: client.id,
+      name: client.name,
+      token: client.token ?? "",
+    });
+    const room = getRoom(client) ?? findRoomByPlayer(client.id);
+    if (!room) return;
+    const seat = room.players.find((player) => player.id === client.id);
+    if (seat) seat.name = client.name;
+    room.game?.renamePlayer(client.id, client.name);
+    broadcastRoom(room);
     return;
   }
 

@@ -206,6 +206,31 @@ button.danger {
   filter: grayscale(0.35);
 }
 
+.cards-small .card {
+  width: 60px;
+  height: 86px;
+}
+
+.cards-large .card {
+  width: 92px;
+  height: 130px;
+}
+
+.card-btn.selected .card {
+  outline: 3px solid #d8b15a;
+  transform: translateY(-6px);
+}
+
+label.check {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+label.check input {
+  width: auto;
+}
+
 .hint {
   width: 100%;
   margin: 0 0 8px;

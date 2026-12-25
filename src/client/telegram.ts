@@ -4,6 +4,9 @@ type TelegramWebApp = {
   ready: () => void;
   expand: () => void;
   openTelegramLink?: (url: string) => void;
+  HapticFeedback?: {
+    impactOccurred: (style: "light" | "medium" | "heavy" | "rigid" | "soft") => void;
+  };
   initDataUnsafe?: {
     start_param?: string;
     user?: {
