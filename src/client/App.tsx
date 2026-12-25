@@ -89,6 +89,7 @@ export function App() {
     | { type: "join"; code: string }
     | null
   >(null);
+  const recoverSessionRef = useRef(false);
   nameRef.current = name;
 
   useEffect(() => {
@@ -126,6 +127,7 @@ export function App() {
           setPlayerName(message.name);
           setName(message.name);
           setDisplayName(message.name);
+          recoverSessionRef.current = false;
           const pending = pendingRef.current;
           pendingRef.current = null;
           if (pending?.type === "create") {
@@ -150,10 +152,23 @@ export function App() {
           if (message.type === "closed") setError(message.error);
         }
         if (message.type === "error") {
-          if (pendingRef.current && message.error === "این نام قبلاً ثبت شده است") {
+          if (message.error === "نشست پیدا نشد؛ دوباره ثبت‌نام کنید") {
+            localStorage.removeItem(TOKEN_KEY);
+            setPlayerName("");
+            setView(null);
+            setError("");
+            const autoName = (telegramName || nameRef.current).trim();
+            if (autoName.length >= 2) {
+              recoverSessionRef.current = true;
+              socket?.send(JSON.stringify({ type: "register", name: autoName }));
+            }
+            return;
+          }
+          if ((pendingRef.current || recoverSessionRef.current) && message.error === "این نام قبلاً ثبت شده است") {
             socket?.send(JSON.stringify({ type: "login", name: nameRef.current }));
             return;
           }
+          recoverSessionRef.current = false;
           pendingRef.current = null;
           setError(message.error);
           if (message.error === "میز پیدا نشد") {
