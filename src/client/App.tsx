@@ -837,7 +837,6 @@ export function App() {
           <input
             value={chatText}
             onChange={(event) => setChatText(event.target.value)}
-            placeholder="کل‌کل آزاد است؛ کارت را لو ندهید"
             maxLength={200}
           />
           <button type="submit">ارسال</button>
