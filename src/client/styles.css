@@ -1,6 +1,10 @@
 :root {
-  color: #f4efe4;
-  background: #0d3b2e;
+  --bg: #0c3028;
+  --gold: #d6b15e;
+  --cream: #f5f1e8;
+  --muted: #54796c;
+  color: var(--cream);
+  background: var(--bg);
   font-family: Vazirmatn, Tahoma, sans-serif;
   line-height: 1.7;
 }
@@ -118,10 +122,10 @@ input.code {
 
 button {
   border: 0;
-  border-radius: 10px;
+  border-radius: 12px;
   padding: 10px 12px;
-  background: #d8b15a;
-  color: #1d1a12;
+  background: var(--gold);
+  color: #0c3028;
   cursor: pointer;
 }
 
@@ -132,20 +136,80 @@ button:disabled {
 
 button.text-button {
   background: transparent;
-  color: #f4efe4;
+  color: var(--cream);
   text-decoration: underline;
   padding: 4px;
+}
+
+.home-shell {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 28px 20px 24px;
+}
+
+.home-rules {
+  position: absolute;
+  top: 16px;
+  left: 16px;
+  background: transparent;
+  color: var(--gold);
+  border: 1px solid var(--muted);
+}
+
+.home-card {
+  width: min(100%, 360px);
+  display: grid;
+  justify-items: center;
+  gap: 8px;
+  margin-top: 36px;
+}
+
+.home-logo {
+  width: 170px;
+  height: auto;
+  display: block;
+  margin-bottom: 18px;
+}
+
+.home-card label,
+.home-card .stack,
+.home-card form {
+  width: 100%;
+}
+
+.home-card input,
+.home-card select {
+  height: 44px;
+  border-radius: 12px;
+  background: var(--cream);
+  color: #0c3028;
+}
+
+.home-card .hint,
+.home-card label {
+  color: var(--cream);
 }
 
 button.home-choice,
 form .home-choice {
   width: 100%;
-  padding: 14px 12px;
-  font-weight: 700;
+  height: 44px;
+  padding: 0 12px;
+  border-radius: 12px;
+  font-size: 14px;
+  font-weight: 500;
   display: inline-flex;
   align-items: center;
   justify-content: center;
   gap: 8px;
+}
+
+button.home-choice-secondary {
+  background: transparent;
+  color: var(--cream);
+  border: 1px solid var(--muted);
 }
 
 .icon {
@@ -153,7 +217,7 @@ form .home-choice {
   height: 18px;
   fill: none;
   stroke: currentColor;
-  stroke-width: 2;
+  stroke-width: 1.5;
   stroke-linecap: round;
   stroke-linejoin: round;
   flex: 0 0 auto;
@@ -167,8 +231,8 @@ form .home-choice {
 }
 
 .icon-only {
-  width: 40px;
-  height: 40px;
+  width: 44px;
+  height: 44px;
   padding: 0;
 }
 

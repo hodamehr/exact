@@ -356,7 +356,7 @@ export function App() {
 
   if (!connected) {
     return (
-      <main className="shell center">
+      <main className="shell home-shell center">
         <p>در حال اتصال…</p>
       </main>
     );
@@ -365,20 +365,18 @@ export function App() {
   if (!view) {
     const table = PLAYER_TABLE[playerCount];
     return (
-      <main className="shell">
-        <section className="panel">
-          <div className="home-head">
-            <h1>اگزکت</h1>
-            <button
-              type="button"
-              className="icon-btn icon-only"
-              aria-label={showRules ? "بستن قوانین" : "قوانین"}
-              title={showRules ? "بستن قوانین" : "قوانین"}
-              onClick={() => setShowRules((open) => !open)}
-            >
-              <Icon name="book" />
-            </button>
-          </div>
+      <main className="shell home-shell">
+        <button
+          type="button"
+          className="icon-btn icon-only home-rules"
+          aria-label={showRules ? "بستن قوانین" : "قوانین"}
+          title={showRules ? "بستن قوانین" : "قوانین"}
+          onClick={() => setShowRules((open) => !open)}
+        >
+          <Icon name="book" />
+        </button>
+        <section className="home-card">
+          <img className="home-logo" src="/logo.png" alt="EXACT" width={170} />
           {!playerName && (
             <label>
               نام
@@ -393,7 +391,7 @@ export function App() {
                   پیوستن به میز
                 </button>
               </form>
-              <button type="button" className="home-choice" onClick={() => setHomeStep("create")}>
+              <button type="button" className="home-choice home-choice-secondary" onClick={() => setHomeStep("create")}>
                 <Icon name="plus" />
                 ساخت میز
               </button>
@@ -404,7 +402,7 @@ export function App() {
                 <Icon name="plus" />
                 ساخت میز
               </button>
-              <button type="button" className="home-choice" onClick={() => setHomeStep("join")}>
+              <button type="button" className="home-choice home-choice-secondary" onClick={() => setHomeStep("join")}>
                 <Icon name="link" />
                 پیوستن به لینک
               </button>
