@@ -181,17 +181,63 @@ button.danger {
   list-style: none;
 }
 
+.players {
+  justify-content: flex-start;
+  align-items: center;
+  gap: 1px 10px;
+  padding: 4px 8px;
+  font-size: 11px;
+  line-height: 1.25;
+}
+
+.players-key {
+  opacity: 0.55;
+  font-size: 10px;
+}
+
 .seat {
-  min-width: 120px;
-  display: grid;
-  gap: 4px;
-  background: rgba(255, 255, 255, 0.06);
-  border-radius: 12px;
-  padding: 8px;
+  min-width: 0;
+  display: inline-flex;
+  align-items: baseline;
+  gap: 3px;
+  padding: 0;
+  background: transparent;
+}
+
+.seat b {
+  font-size: 11px;
+  font-weight: 600;
+}
+
+.seat.you b {
+  color: #fff8e8;
 }
 
 .seat.active {
-  outline: 2px solid #d8b15a;
+  box-shadow: inset 0 -1px 0 #d8b15a;
+}
+
+.score-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 14px;
+}
+
+.score-table th,
+.score-table td {
+  padding: 4px 6px;
+  text-align: right;
+  white-space: nowrap;
+}
+
+.score-table th {
+  font-size: 12px;
+  font-weight: 600;
+  opacity: 0.75;
+}
+
+.score-table tr.you td {
+  color: #fff8e8;
 }
 
 .trick,

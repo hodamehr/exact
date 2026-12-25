@@ -607,17 +607,86 @@ export function App() {
             )}
           </section>
 
-          <section className="players">
-            {view.players.map((player) => (
-              <article key={player.id} className={player.id === view.currentPlayerId ? "seat active" : "seat"}>
-                <strong>{player.name}</strong>
-                <span>اعلام: {player.bid === null ? "—" : fa(player.bid)}</span>
-                <span>گرفته: {fa(player.taken)}</span>
-                <span>امتیاز: {fa(player.score)}</span>
-              </article>
-            ))}
-          </section>
+          {(view.phase === "dealEnd" || view.phase === "gameOver") && view.lastDealScores && (
+            <section className="panel">
+              <h2>{view.phase === "gameOver" ? "پایان بازی" : "امتیاز این نوبت پخش"}</h2>
+              <table className="score-table">
+                <thead>
+                  <tr>
+                    <th>نام</th>
+                    <th>اعلام</th>
+                    <th>گرفته</th>
+                    <th>این نوبت</th>
+                    <th>کل</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {view.lastDealScores.map((row) => {
+                    const player = view.players.find((item) => item.id === row.playerId);
+                    return (
+                      <tr key={row.playerId} className={row.playerId === view.you ? "you" : ""}>
+                        <td>{player?.name}</td>
+                        <td>{fa(row.bid)}</td>
+                        <td>{fa(row.taken)}</td>
+                        <td>{fa(row.points)}</td>
+                        <td>{fa(player?.score ?? 0)}</td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+              {view.phase === "gameOver" && (
+                <p>
+                  برنده:{" "}
+                  {view.winnerIds
+                    .map((id) => view.players.find((player) => player.id === id)?.name)
+                    .join("، ")}
+                </p>
+              )}
+              {view.phase === "dealEnd" && nextRulerName && (
+                <p>حاکم نوبت پخش بعد: {nextRulerName}</p>
+              )}
+              {view.phase === "dealEnd" && view.you === view.hostId && (
+                <button type="button" onClick={() => send({ type: "nextDeal" })}>
+                  نوبت پخش بعد
+                </button>
+              )}
+              {view.phase === "gameOver" && view.you === view.hostId && (
+                <button type="button" onClick={() => send({ type: "resetGame" })}>
+                  بازی جدید با همین میز
+                </button>
+              )}
+            </section>
+          )}
 
+          {view.phase !== "dealEnd" && view.phase !== "gameOver" && (
+            <section className="players" aria-label="وضع بازیکن‌ها">
+              {(view.phase === "playing" || view.phase === "bidding") && (
+                <span className="players-key">گرفته/اعلام</span>
+              )}
+              {view.players.map((player) => {
+                const classes = [
+                  "seat",
+                  player.id === view.you ? "you" : "",
+                  player.id === view.currentPlayerId ? "active" : "",
+                ]
+                  .filter(Boolean)
+                  .join(" ");
+                return (
+                  <span key={player.id} className={classes}>
+                    <b>{player.name}</b>
+                    {player.bid !== null && (
+                      <span>
+                        {fa(player.taken)}/{fa(player.bid)}
+                      </span>
+                    )}
+                  </span>
+                );
+              })}
+            </section>
+          )}
+
+          {view.phase !== "dealEnd" && view.phase !== "gameOver" && (
           <section className="trick">
             {view.phase === "playing" && (
               <p className="hint">
@@ -636,6 +705,7 @@ export function App() {
               <p>برنده دست: {view.players.find((player) => player.id === view.lastTrick?.winnerId)?.name}</p>
             )}
           </section>
+          )}
 
           {view.phase === "trump" && view.you === view.rulerId && (
             <section className="panel">
@@ -685,41 +755,6 @@ export function App() {
             </section>
           )}
 
-          {(view.phase === "dealEnd" || view.phase === "gameOver") && view.lastDealScores && (
-            <section className="panel">
-              <h2>{view.phase === "gameOver" ? "پایان بازی" : "امتیاز این نوبت پخش"}</h2>
-              <ul>
-                {view.lastDealScores.map((row) => (
-                  <li key={row.playerId}>
-                    {view.players.find((player) => player.id === row.playerId)?.name}: اعلام {fa(row.bid)}، گرفته{" "}
-                    {fa(row.taken)}، امتیاز {fa(row.points)}
-                  </li>
-                ))}
-              </ul>
-              {view.phase === "gameOver" && (
-                <p>
-                  برنده:{" "}
-                  {view.winnerIds
-                    .map((id) => view.players.find((player) => player.id === id)?.name)
-                    .join("، ")}
-                </p>
-              )}
-              {view.phase === "dealEnd" && nextRulerName && (
-                <p>حاکم نوبت پخش بعد: {nextRulerName}</p>
-              )}
-              {view.phase === "dealEnd" && view.you === view.hostId && (
-                <button type="button" onClick={() => send({ type: "nextDeal" })}>
-                  نوبت پخش بعد
-                </button>
-              )}
-              {view.phase === "gameOver" && view.you === view.hostId && (
-                <button type="button" onClick={() => send({ type: "resetGame" })}>
-                  بازی جدید با همین میز
-                </button>
-              )}
-            </section>
-          )}
-
           {view.phase === "playing" && view.you === view.currentPlayerId && (
             <p className="hint">
               {prefs.confirmPlay && selectedCard
@@ -736,6 +771,7 @@ export function App() {
             <p className="hint">نوبت بازی {current.name} است.</p>
           )}
 
+          {view.phase !== "dealEnd" && view.phase !== "gameOver" && (
           <section className="hand">
             {hand.map((card) => {
               const legal = view.legalCards.some((item) => item.suit === card.suit && item.rank === card.rank);
@@ -753,7 +789,10 @@ export function App() {
               );
             })}
           </section>
-          {you && <p className="you-line">دست شما · {fa(you.cardsLeft)} برگ</p>}
+          )}
+          {you && view.phase !== "dealEnd" && view.phase !== "gameOver" && (
+            <p className="you-line">دست شما · {fa(you.cardsLeft)} برگ</p>
+          )}
         </>
       )}
 
