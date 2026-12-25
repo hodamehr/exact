@@ -844,7 +844,13 @@ export function App() {
                   </tr>
                 </thead>
                 <tbody>
-                  {view.lastDealScores.map((row) => {
+                  {[...view.lastDealScores]
+                    .sort((a, b) => {
+                      const scoreA = view.players.find((item) => item.id === a.playerId)?.score ?? 0;
+                      const scoreB = view.players.find((item) => item.id === b.playerId)?.score ?? 0;
+                      return scoreB - scoreA || b.points - a.points;
+                    })
+                    .map((row) => {
                     const player = view.players.find((item) => item.id === row.playerId);
                     return (
                       <tr key={row.playerId} className={row.playerId === view.you ? "you" : ""}>
