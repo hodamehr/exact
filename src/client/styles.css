@@ -137,6 +137,66 @@ button.text-button {
   padding: 4px;
 }
 
+button.home-choice,
+form .home-choice {
+  width: 100%;
+  padding: 14px 12px;
+  font-weight: 700;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+}
+
+.icon {
+  width: 18px;
+  height: 18px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  flex: 0 0 auto;
+}
+
+.icon-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+}
+
+.icon-only {
+  width: 40px;
+  height: 40px;
+  padding: 0;
+}
+
+.icon-row {
+  justify-content: stretch;
+}
+
+.icon-row .icon-btn {
+  flex: 1;
+}
+
+.player-count,
+.seat-list li {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.host-mark {
+  color: #d8b15a;
+  display: inline-flex;
+}
+
+.host-mark .icon {
+  width: 14px;
+  height: 14px;
+}
+
 .card-btn:disabled {
   opacity: 1;
 }

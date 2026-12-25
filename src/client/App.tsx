@@ -7,6 +7,7 @@ import { normalizeRoomCode } from "../shared/room";
 import { setupTelegram, shareTelegramLink, telegramStartRoom } from "./telegram";
 import { loadPrefs, playTurnSound, savePrefs, vibrateTurn, type PersonalPrefs } from "./prefs";
 import { Rules } from "./Rules";
+import { Icon } from "./Icon";
 
 type ServerMessage =
   | { type: "welcome"; id: string }
@@ -35,6 +36,17 @@ function roomFromUrl(): string {
   return hashRoom ? hashRoom[1].toUpperCase() : "";
 }
 
+function codeFromJoinInput(value: string): string {
+  const text = value.trim();
+  const fromStart = text.match(/startapp=([A-Za-z0-9]{4})/i);
+  if (fromStart) return fromStart[1].toUpperCase();
+  const fromJoin = text.match(/\/join\/([A-Za-z0-9]{4})/i);
+  if (fromJoin) return fromJoin[1].toUpperCase();
+  const fromRoom = text.match(/[?&#]room=([A-Za-z0-9]{4})/i);
+  if (fromRoom) return fromRoom[1].toUpperCase();
+  return normalizeRoomCode(text);
+}
+
 function inviteLink(code: string, telegramBot: string, telegramApp: string): string {
   if (telegramBot) {
     const app = telegramApp ? `/${telegramApp}` : "";
@@ -56,7 +68,7 @@ export function App() {
   const [copied, setCopied] = useState(false);
   const [joinNotice, setJoinNotice] = useState("");
   const seenPlayersRef = useRef<string[]>([]);
-  const [showCreate, setShowCreate] = useState(false);
+  const [homeStep, setHomeStep] = useState<"menu" | "create" | "join">("menu");
   const [showSettings, setShowSettings] = useState(false);
   const [showRules, setShowRules] = useState(false);
   const [settingsCount, setSettingsCount] = useState(4);
@@ -133,6 +145,7 @@ export function App() {
           setShowSettings(false);
           setShowRules(false);
           setJoinNotice("");
+          setHomeStep("menu");
           history.replaceState(null, "", "/");
           if (message.type === "closed") setError(message.error);
         }
@@ -313,7 +326,11 @@ export function App() {
   function joinTable(event: FormEvent) {
     event.preventDefault();
     if (!requireName()) return;
-    const code = (invitedRoom || joinCode).trim().toUpperCase();
+    const code = invitedRoom && homeStep === "menu" ? invitedRoom : codeFromJoinInput(joinCode);
+    if (!code) {
+      setError("لینک یا کد میز را وارد کنید");
+      return;
+    }
     if (playerName) {
       send({ type: "join", code });
       return;
@@ -326,7 +343,6 @@ export function App() {
     return (
       <main className="shell center">
         <p>در حال اتصال…</p>
-        <p className="hint">اگر ماند، مینی‌اپ را ببندید و دوباره باز کنید.</p>
       </main>
     );
   }
@@ -340,77 +356,96 @@ export function App() {
             <h1>اگزکت</h1>
             <button
               type="button"
-              className="text-button"
+              className="icon-btn icon-only"
+              aria-label={showRules ? "بستن قوانین" : "قوانین"}
+              title={showRules ? "بستن قوانین" : "قوانین"}
               onClick={() => setShowRules((open) => !open)}
             >
-              {showRules ? "بستن قوانین" : "قوانین"}
+              <Icon name="book" />
             </button>
           </div>
-          <p className="motto">دقیق بگو، دقیق بگیر</p>
-          {invitedRoom && !showCreate ? (
-            <p>برای پیوستن به میز {invitedRoom} نام خود را بنویسید.</p>
-          ) : playerName ? (
-            <p>سلام {playerName}</p>
-          ) : (
-            <p>نام خود را بنویسید و میز بسازید.</p>
-          )}
           {!playerName && (
             <label>
               نام
               <input value={name} onChange={(event) => setName(event.target.value)} maxLength={24} />
             </label>
           )}
-          {invitedRoom && !showCreate && (
-            <>
-              <form className="stack" onSubmit={joinTable}>
-                <button type="submit">پیوستن به میز {invitedRoom}</button>
+          {invitedRoom && homeStep === "menu" ? (
+            <div className="stack">
+              <form onSubmit={joinTable}>
+                <button type="submit" className="home-choice">
+                  <Icon name="link" />
+                  پیوستن به میز
+                </button>
               </form>
-              <button type="button" className="text-button" onClick={() => setShowCreate(true)}>
-                میز جدا برای خودم بسازم
+              <button type="button" className="home-choice" onClick={() => setHomeStep("create")}>
+                <Icon name="plus" />
+                ساخت میز
               </button>
-            </>
-          )}
-          {(!invitedRoom || showCreate) && (
-            <>
-              <form className="stack" onSubmit={createTable}>
-                <label>
-                  تعداد بازیکن
-                  <select value={playerCount} onChange={(event) => setPlayerCount(Number(event.target.value))}>
-                    {ALLOWED_PLAYER_COUNTS.map((count) => (
-                      <option key={count} value={count}>
-                        {fa(count)} نفره · {fa(PLAYER_TABLE[count].cardsEach)} برگ
-                      </option>
-                    ))}
-                  </select>
-                </label>
-                <label>
-                  تعداد دور
-                  <select value={rounds} onChange={(event) => setRounds(Number(event.target.value))}>
-                    {[1, 2, 3, 4].map((count) => (
-                      <option key={count} value={count}>
-                        {fa(count)} دور
-                      </option>
-                    ))}
-                  </select>
-                </label>
-                <p className="hint">
-                  {fa(playerCount)} نفر، هر نفر {fa(table.cardsEach)} برگ
-                  {table.twosRemoved > 0 ? `، ${fa(table.twosRemoved)} تا ۲ حذف می‌شود` : ""}
-                </p>
-                <button type="submit">{invitedRoom ? "میز جدا برای خودم بسازم" : "ساخت میز"}</button>
-              </form>
-              <p className="divider">یا با کد به میز دوستتان بپیوندید</p>
-              <form className="row" onSubmit={joinTable}>
+            </div>
+          ) : homeStep === "menu" ? (
+            <div className="stack">
+              <button type="button" className="home-choice" onClick={() => setHomeStep("create")}>
+                <Icon name="plus" />
+                ساخت میز
+              </button>
+              <button type="button" className="home-choice" onClick={() => setHomeStep("join")}>
+                <Icon name="link" />
+                پیوستن به لینک
+              </button>
+            </div>
+          ) : homeStep === "create" ? (
+            <form className="stack" onSubmit={createTable}>
+              <label>
+                تعداد بازیکن
+                <select value={playerCount} onChange={(event) => setPlayerCount(Number(event.target.value))}>
+                  {ALLOWED_PLAYER_COUNTS.map((count) => (
+                    <option key={count} value={count}>
+                      {fa(count)} نفره · {fa(PLAYER_TABLE[count].cardsEach)} برگ
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <label>
+                تعداد دور
+                <select value={rounds} onChange={(event) => setRounds(Number(event.target.value))}>
+                  {[1, 2, 3, 4].map((count) => (
+                    <option key={count} value={count}>
+                      {fa(count)} دور
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <p className="hint">
+                {fa(playerCount)} نفر، هر نفر {fa(table.cardsEach)} برگ
+              </p>
+              <button type="submit" className="home-choice">
+                <Icon name="plus" />
+                ساخت میز
+              </button>
+              <button type="button" className="text-button" onClick={() => setHomeStep("menu")}>
+                بازگشت
+              </button>
+            </form>
+          ) : (
+            <form className="stack" onSubmit={joinTable}>
+              <label>
+                لینک یا کد میز
                 <input
                   className="code"
                   value={joinCode}
-                  onChange={(event) => setJoinCode(event.target.value.toUpperCase())}
-                  placeholder="کد میز"
-                  maxLength={4}
+                  onChange={(event) => setJoinCode(event.target.value)}
+                  placeholder="لینک یا کد"
                 />
-                <button type="submit">پیوستن</button>
-              </form>
-            </>
+              </label>
+              <button type="submit" className="home-choice">
+                <Icon name="link" />
+                پیوستن
+              </button>
+              <button type="button" className="text-button" onClick={() => setHomeStep("menu")}>
+                بازگشت
+              </button>
+            </form>
           )}
           {error && <p className="error">{error}</p>}
         </section>
@@ -449,28 +484,34 @@ export function App() {
           <span>{view.roomCode}</span>
         </div>
         <div className="topbar-actions">
-          <span>
-            نوبت پخش {fa(view.dealNumber)} از {fa(view.totalDeals)}
-          </span>
+          {view.phase !== "lobby" && (
+            <span>
+              {fa(view.dealNumber)}/{fa(view.totalDeals)}
+            </span>
+          )}
           <button
             type="button"
-            className="text-button"
+            className="icon-btn icon-only"
+            aria-label="قوانین"
+            title="قوانین"
             onClick={() => {
               setShowRules((open) => !open);
               setShowSettings(false);
             }}
           >
-            قوانین
+            <Icon name="book" />
           </button>
           <button
             type="button"
-            className="text-button"
+            className="icon-btn icon-only"
+            aria-label="تنظیمات"
+            title="تنظیمات"
             onClick={() => {
               setShowSettings((open) => !open);
               setShowRules(false);
             }}
           >
-            تنظیمات
+            <Icon name="gear" />
           </button>
         </div>
       </header>
@@ -596,38 +637,59 @@ export function App() {
 
       {view.phase === "lobby" && (
         <section className="panel">
-          <h2>انتظار برای بازیکن‌ها</h2>
+          <h2>انتظار</h2>
           <ul className="seat-list">
             {view.players.map((player) => (
               <li key={player.id}>
                 {player.name}
-                {player.id === view.hostId ? " · میزبان" : ""}
+                {player.id === view.hostId ? (
+                  <span className="host-mark" title="میزبان">
+                    <Icon name="crown" />
+                  </span>
+                ) : null}
               </li>
             ))}
           </ul>
-          <p>
-            {fa(view.players.length)} از {fa(view.playerCount)} نفر
+          <p className="player-count">
+            <Icon name="users" />
+            {fa(view.players.length)}/{fa(view.playerCount)}
           </p>
           {joinNotice && <p className="join-notice">{joinNotice}</p>}
-          <p className="hint">لینک را بفرستید تا دوستانتان بدون بستن بازی به همین میز بیایند.</p>
           <div className="invite">
             <input className="invite-link" readOnly value={inviteLink(view.roomCode, telegramBot, telegramApp)} />
-            <div className="row">
-              <button type="button" onClick={shareInvite}>
-                ارسال در تلگرام
+            <div className="row icon-row">
+              <button type="button" className="icon-btn" aria-label="ارسال در تلگرام" title="ارسال در تلگرام" onClick={shareInvite}>
+                <Icon name="send" />
+                ارسال
               </button>
-              <button type="button" onClick={() => void copyInvite()}>
-                {copied ? "کپی شد" : "کپی لینک میز"}
+              <button
+                type="button"
+                className="icon-btn"
+                aria-label={copied ? "کپی شد" : "کپی لینک میز"}
+                title={copied ? "کپی شد" : "کپی لینک میز"}
+                onClick={() => void copyInvite()}
+              >
+                <Icon name={copied ? "check" : "copy"} />
+                {copied ? "کپی شد" : "کپی"}
               </button>
             </div>
           </div>
           {view.you === view.hostId && (
-            <div className="row">
-              <button type="button" onClick={() => send({ type: "fillBots" })}>
-                پر کردن با ربات
+            <div className="row icon-row">
+              <button type="button" className="icon-btn" aria-label="پر کردن با ربات" title="پر کردن با ربات" onClick={() => send({ type: "fillBots" })}>
+                <Icon name="bot" />
+                ربات
               </button>
-              <button type="button" disabled={!view.canStart} onClick={() => send({ type: "start" })}>
-                شروع بازی
+              <button
+                type="button"
+                className="icon-btn"
+                aria-label="شروع بازی"
+                title="شروع بازی"
+                disabled={!view.canStart}
+                onClick={() => send({ type: "start" })}
+              >
+                <Icon name="play" />
+                شروع
               </button>
             </div>
           )}
@@ -874,7 +936,9 @@ export function App() {
             onChange={(event) => setChatText(event.target.value)}
             maxLength={200}
           />
-          <button type="submit">ارسال</button>
+          <button type="submit" className="icon-btn icon-only" aria-label="ارسال" title="ارسال">
+            <Icon name="send" />
+          </button>
         </form>
       </section>
     </main>
