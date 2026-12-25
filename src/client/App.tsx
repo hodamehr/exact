@@ -4,14 +4,14 @@ import { ALLOWED_PLAYER_COUNTS, PLAYER_TABLE, SUITS, type Card, type PlayerView 
 import { CardFace } from "./CardFace";
 import { fa } from "./fa";
 import { normalizeRoomCode } from "../shared/room";
-import { setupTelegram, shareTelegramLink, telegramStartRoom } from "./telegram";
+import { setupTelegram, shareTelegramLink, telegramInitData, telegramStartRoom } from "./telegram";
 import { loadPrefs, playTurnSound, savePrefs, vibrateTurn, type PersonalPrefs } from "./prefs";
 import { Rules } from "./Rules";
 import { Icon } from "./Icon";
 
 type ServerMessage =
   | { type: "welcome"; id: string }
-  | { type: "registered"; id: string; name: string; token: string }
+  | { type: "registered"; id: string; name: string; token: string; username?: string | null }
   | { type: "state"; view: PlayerView }
   | { type: "left" }
   | { type: "closed"; error: string }
@@ -57,10 +57,13 @@ function inviteLink(code: string, telegramBot: string, telegramApp: string): str
 
 export function App() {
   const telegramName = useMemo(() => setupTelegram(), []);
+  const telegramAuth = useMemo(() => telegramInitData(), []);
   const [name, setName] = useState(telegramName ?? "");
+  const [telegramAuthFailed, setTelegramAuthFailed] = useState(false);
   const [telegramBot, setTelegramBot] = useState("ExactPlayBot");
   const [telegramApp, setTelegramApp] = useState("play");
   const [playerName, setPlayerName] = useState("");
+  const [telegramUsername, setTelegramUsername] = useState("");
   const [connected, setConnected] = useState(false);
   const [view, setView] = useState<PlayerView | null>(null);
   const [error, setError] = useState("");
@@ -117,6 +120,10 @@ export function App() {
       socket.onopen = () => {
         setConnected(true);
         const token = localStorage.getItem(TOKEN_KEY);
+        if (telegramAuth) {
+          socket?.send(JSON.stringify({ type: "telegram", initData: telegramAuth, room: roomFromUrl() }));
+          return;
+        }
         if (token) socket?.send(JSON.stringify({ type: "resume", token, room: roomFromUrl() }));
       };
       socket.onclose = () => {
@@ -131,6 +138,8 @@ export function App() {
           setPlayerName(message.name);
           setName(message.name);
           setDisplayName(message.name);
+          setTelegramUsername(message.username ?? "");
+          setTelegramAuthFailed(false);
           recoverSessionRef.current = false;
           const pending = pendingRef.current;
           pendingRef.current = null;
@@ -169,11 +178,23 @@ export function App() {
             setPlayerName("");
             setView(null);
             setError("");
+            if (telegramAuth) {
+              recoverSessionRef.current = true;
+              socket?.send(JSON.stringify({ type: "telegram", initData: telegramAuth, room: roomFromUrl() }));
+              return;
+            }
             const autoName = (telegramName || nameRef.current).trim();
             if (autoName.length >= 2) {
               recoverSessionRef.current = true;
               socket?.send(JSON.stringify({ type: "register", name: autoName }));
             }
+            return;
+          }
+          if (message.error === "ورود تلگرام تأیید نشد") {
+            setTelegramAuthFailed(true);
+            setError("");
+            const token = localStorage.getItem(TOKEN_KEY);
+            if (token) socket?.send(JSON.stringify({ type: "resume", token, room: roomFromUrl() }));
             return;
           }
           if ((pendingRef.current || recoverSessionRef.current) && message.error === "این نام قبلاً ثبت شده است") {
@@ -363,10 +384,16 @@ export function App() {
     return true;
   }
 
+  function applyHomeName() {
+    const next = name.trim();
+    if (playerName && next !== playerName) send({ type: "rename", name: next });
+  }
+
   function createTable(event: FormEvent) {
     event.preventDefault();
     if (!requireName()) return;
     if (playerName) {
+      applyHomeName();
       send({ type: "create", playerCount, rounds, withBots: playWithBots });
       return;
     }
@@ -383,6 +410,7 @@ export function App() {
       return;
     }
     if (playerName) {
+      applyHomeName();
       send({ type: "join", code });
       return;
     }
@@ -390,7 +418,7 @@ export function App() {
     send({ type: "register", name });
   }
 
-  if (!connected) {
+  if (!connected || (telegramAuth && !playerName && !telegramAuthFailed)) {
     return (
       <main className="shell home-shell center">
         <p>در حال اتصال…</p>
@@ -413,12 +441,10 @@ export function App() {
         </button>
         <section className="home-card">
           <img className="home-logo" src="/logo.png" alt="EXACT" width={170} />
-          {!playerName && (
-            <label>
-              نام
-              <input value={name} onChange={(event) => setName(event.target.value)} maxLength={24} />
-            </label>
-          )}
+          <label>
+            نام
+            <input value={name} onChange={(event) => setName(event.target.value)} maxLength={24} />
+          </label>
           {invitedRoom && homeStep === "menu" ? (
             <div className="stack">
               <form onSubmit={joinTable}>
@@ -635,6 +661,7 @@ export function App() {
           <div className="settings-body">
           <h2>تنظیمات من</h2>
           <p className="hint">این‌ها فقط صفحه خودتان را عوض می‌کند.</p>
+          {telegramUsername ? <p className="hint">@{telegramUsername}</p> : null}
           <label>
             نام نمایشی
             <input value={displayName} onChange={(event) => setDisplayName(event.target.value)} maxLength={24} />

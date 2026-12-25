@@ -1,9 +1,19 @@
+import { createHmac, timingSafeEqual } from "node:crypto";
 import { normalizeRoomCode } from "../shared/room";
 
 type TelegramUser = {
   id: number;
   is_bot?: boolean;
   first_name?: string;
+  last_name?: string;
+  username?: string;
+};
+
+export type TelegramWebAppUser = {
+  id: number;
+  first_name?: string;
+  last_name?: string;
+  username?: string;
 };
 
 type TelegramChat = {
@@ -52,6 +62,40 @@ export function publicAppUrl(): string {
   const railway = process.env.RAILWAY_PUBLIC_DOMAIN?.trim();
   if (railway) return `https://${railway.replace(/\/$/, "")}`;
   return "";
+}
+
+export function telegramDisplayName(user: TelegramWebAppUser): string {
+  if (user.username?.trim()) return user.username.trim().replace(/^@/, "");
+  const full = [user.first_name, user.last_name].filter(Boolean).join(" ").trim();
+  return full || "بازیکن";
+}
+
+export function verifyTelegramInitData(initData: string, maxAgeSec = 86400): TelegramWebAppUser | null {
+  const botToken = token();
+  if (!botToken || !initData.trim()) return null;
+  const params = new URLSearchParams(initData);
+  const hash = params.get("hash") ?? "";
+  if (!/^[0-9a-f]{64}$/i.test(hash)) return null;
+  params.delete("hash");
+  const dataCheckString = [...params.entries()]
+    .sort(([left], [right]) => left.localeCompare(right))
+    .map(([key, value]) => `${key}=${value}`)
+    .join("\n");
+  const secret = createHmac("sha256", "WebAppData").update(botToken).digest();
+  const computed = createHmac("sha256", secret).update(dataCheckString).digest("hex");
+  const left = Buffer.from(computed, "hex");
+  const right = Buffer.from(hash, "hex");
+  if (left.length !== right.length || !timingSafeEqual(left, right)) return null;
+  const authDate = Number(params.get("auth_date") ?? 0);
+  if (!Number.isFinite(authDate) || authDate <= 0) return null;
+  if (Math.abs(Date.now() / 1000 - authDate) > maxAgeSec) return null;
+  try {
+    const user = JSON.parse(params.get("user") ?? "") as TelegramWebAppUser;
+    if (!user || !Number.isInteger(user.id) || user.id <= 0) return null;
+    return user;
+  } catch {
+    return null;
+  }
 }
 
 async function telegramApi<T>(method: string, body?: Record<string, unknown>): Promise<T> {

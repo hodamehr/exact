@@ -12,13 +12,15 @@ import {
   type ChatMessage,
   type Suit,
 } from "../shared/types";
-import { findByName, findByToken, registerPlayer, renamePlayer } from "./store";
+import { findByName, findByToken, loginTelegramPlayer, registerPlayer, renamePlayer } from "./store";
 import { loadEnvFile } from "./env";
 import {
   handleTelegramUpdate,
   isTelegramWebhook,
   startTelegramBot,
   telegramConfig,
+  telegramDisplayName,
+  verifyTelegramInitData,
   verifyTelegramWebhook,
 } from "./telegram";
 
@@ -119,7 +121,10 @@ function findRoomByPlayer(playerId: string): Room | null {
   return null;
 }
 
-function attachRegistered(client: Client, player: { id: string; name: string; token: string }) {
+function attachRegistered(
+  client: Client,
+  player: { id: string; name: string; token: string; username?: string },
+) {
   for (const other of clients.values()) {
     if (other !== client && other.id === player.id) {
       other.registered = false;
@@ -137,7 +142,21 @@ function attachRegistered(client: Client, player: { id: string; name: string; to
     id: player.id,
     name: player.name,
     token: player.token,
+    username: player.username ?? null,
   });
+}
+
+function restoreSeat(client: Client, roomCode: string) {
+  const wanted = roomCode.trim().toUpperCase();
+  if (wanted) {
+    enterRoom(client, wanted);
+    return;
+  }
+  const seated = findRoomByPlayer(client.id);
+  if (seated) {
+    client.roomCode = seated.code;
+    broadcastRoom(seated);
+  }
 }
 
 function roomClients(room: Room): Client[] {
@@ -286,16 +305,23 @@ function handleMessage(client: Client, raw: string) {
       return;
     }
     attachRegistered(client, player);
-    const wanted = String(message.room ?? "").trim().toUpperCase();
-    if (wanted) {
-      enterRoom(client, wanted);
+    restoreSeat(client, String(message.room ?? ""));
+    return;
+  }
+
+  if (type === "telegram") {
+    const user = verifyTelegramInitData(String(message.initData ?? ""));
+    if (!user) {
+      send(client.socket, { type: "error", error: "ورود تلگرام تأیید نشد" });
       return;
     }
-    const seated = findRoomByPlayer(client.id);
-    if (seated) {
-      client.roomCode = seated.code;
-      broadcastRoom(seated);
-    }
+    const player = loginTelegramPlayer({
+      telegramId: user.id,
+      name: telegramDisplayName(user),
+      username: user.username,
+    });
+    attachRegistered(client, player);
+    restoreSeat(client, String(message.room ?? ""));
     return;
   }
 
@@ -319,6 +345,7 @@ function handleMessage(client: Client, raw: string) {
       id: client.id,
       name: client.name,
       token: client.token ?? "",
+      username: result.player.username ?? null,
     });
     const room = getRoom(client) ?? findRoomByPlayer(client.id);
     if (!room) return;

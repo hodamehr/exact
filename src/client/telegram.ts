@@ -7,6 +7,7 @@ type TelegramWebApp = {
   HapticFeedback?: {
     impactOccurred: (style: "light" | "medium" | "heavy" | "rigid" | "soft") => void;
   };
+  initData?: string;
   initDataUnsafe?: {
     start_param?: string;
     user?: {
@@ -30,8 +31,13 @@ export function setupTelegram(): string | null {
   app.expand();
   const user = app.initDataUnsafe?.user;
   if (!user) return null;
+  if (user.username) return user.username;
   const name = [user.first_name, user.last_name].filter(Boolean).join(" ").trim();
-  return name || user.username || null;
+  return name || null;
+}
+
+export function telegramInitData(): string {
+  return window.Telegram?.WebApp?.initData?.trim() ?? "";
 }
 
 export function telegramStartRoom(): string {
