@@ -190,6 +190,11 @@ button.text-button {
   color: #0c3028;
 }
 
+.home-card label.check input {
+  width: auto;
+  height: auto;
+}
+
 .home-card .hint,
 .home-card label {
   color: var(--cream);

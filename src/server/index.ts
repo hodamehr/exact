@@ -41,6 +41,7 @@ type Room = {
   hostId: string;
   playerCount: number;
   rounds: number;
+  botsOnly: boolean;
   players: { id: string; name: string; isBot: boolean }[];
   game: ExactGame | null;
   chat: ChatMessage[];
@@ -87,12 +88,22 @@ function broadcastRoom(room: Room) {
       playerCount: room.playerCount,
       rounds: room.rounds,
       chat: room.chat,
+      botsOnly: room.botsOnly,
     });
     if (room.revealingTrick) {
       view.currentPlayerId = null;
       view.legalCards = [];
     }
     send(client.socket, { type: "state", view });
+  }
+}
+
+function fillRoomBots(room: Room) {
+  let n = 1;
+  while (room.players.some((player) => player.name === `ربات ${n}`)) n += 1;
+  while (room.players.length < room.playerCount) {
+    room.players.push({ id: uid("bot"), name: `ربات ${n}`, isBot: true });
+    n += 1;
   }
 }
 
@@ -186,6 +197,10 @@ function enterRoom(client: Client, code: string): boolean {
   }
   if (room.game) {
     send(client.socket, { type: "error", error: "بازی این میز شروع شده است" });
+    return false;
+  }
+  if (room.botsOnly) {
+    send(client.socket, { type: "error", error: "این میز فقط با ربات است" });
     return false;
   }
   if (room.players.length >= room.playerCount) {
@@ -352,6 +367,7 @@ function handleMessage(client: Client, raw: string) {
         ...room.players.filter((player) => player.isBot),
       ].slice(0, playerCount);
     }
+    if (room.botsOnly) fillRoomBots(room);
     broadcastRoom(room);
     return;
   }
@@ -427,11 +443,13 @@ function handleMessage(client: Client, raw: string) {
       return;
     }
     leaveRoom(client, true);
+    const botsOnly = Boolean(message.withBots);
     const room: Room = {
       code: roomCode(),
       hostId: client.id,
       playerCount,
       rounds,
+      botsOnly,
       players: [{ id: client.id, name: client.name, isBot: false }],
       game: null,
       chat: [],
@@ -440,6 +458,7 @@ function handleMessage(client: Client, raw: string) {
       revealingTrick: false,
       revealedTrickKey: "",
     };
+    if (botsOnly) fillRoomBots(room);
     rooms.set(room.code, room);
     client.roomCode = room.code;
     broadcastRoom(room);
@@ -464,11 +483,7 @@ function handleMessage(client: Client, raw: string) {
       send(client.socket, { type: "error", error: "فقط میزبان می‌تواند ربات اضافه کند" });
       return;
     }
-    let n = 1;
-    while (room.players.length < room.playerCount) {
-      room.players.push({ id: uid("bot"), name: `ربات ${n}`, isBot: true });
-      n += 1;
-    }
+    fillRoomBots(room);
     broadcastRoom(room);
     return;
   }
@@ -478,10 +493,11 @@ function handleMessage(client: Client, raw: string) {
       send(client.socket, { type: "error", error: "فقط میزبان بازی را شروع می‌کند" });
       return;
     }
-    if (room.players.length !== room.playerCount) {
-      send(client.socket, { type: "error", error: "میز هنوز کامل نیست" });
+    if (!ALLOWED_PLAYER_COUNTS.includes(room.players.length)) {
+      send(client.socket, { type: "error", error: "با این تعداد نمی‌شود بازی کرد" });
       return;
     }
+    room.playerCount = room.players.length;
     room.game = new ExactGame(room.players, room.rounds);
     const started = room.game.start();
     if (!started.ok) {

@@ -1,6 +1,6 @@
 import { sortHand } from "./cards";
 import type { ExactGame } from "./engine";
-import type { ChatMessage, PlayerView } from "./types";
+import { ALLOWED_PLAYER_COUNTS, type ChatMessage, type PlayerView } from "./types";
 
 export function toPlayerView(options: {
   roomCode: string;
@@ -11,8 +11,9 @@ export function toPlayerView(options: {
   playerCount: number;
   rounds: number;
   chat: ChatMessage[];
+  botsOnly?: boolean;
 }): PlayerView {
-  const { roomCode, hostId, you, game, lobbyPlayers, playerCount, rounds, chat } = options;
+  const { roomCode, hostId, you, game, lobbyPlayers, playerCount, rounds, chat, botsOnly = false } = options;
   if (!game) {
     return {
       roomCode,
@@ -47,7 +48,8 @@ export function toPlayerView(options: {
       lastDealScores: null,
       winnerIds: [],
       chat,
-      canStart: lobbyPlayers.length === playerCount && you === hostId,
+      canStart: ALLOWED_PLAYER_COUNTS.includes(lobbyPlayers.length) && you === hostId,
+      botsOnly,
     };
   }
 
@@ -89,5 +91,6 @@ export function toPlayerView(options: {
     winnerIds: snap.winnerIds,
     chat,
     canStart: false,
+    botsOnly,
   };
 }

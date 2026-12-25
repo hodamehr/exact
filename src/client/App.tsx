@@ -81,6 +81,7 @@ export function App() {
   const autoJoinRef = useRef(false);
   const [playerCount, setPlayerCount] = useState(4);
   const [rounds, setRounds] = useState(1);
+  const [playWithBots, setPlayWithBots] = useState(false);
   const [chatText, setChatText] = useState("");
   const [chatFull, setChatFull] = useState(false);
   const socketRef = useRef<WebSocket | null>(null);
@@ -88,7 +89,7 @@ export function App() {
   const chatEndRef = useRef<HTMLDivElement | null>(null);
   const nameRef = useRef(name);
   const pendingRef = useRef<
-    | { type: "create"; playerCount: number; rounds: number }
+    | { type: "create"; playerCount: number; rounds: number; withBots: boolean }
     | { type: "join"; code: string }
     | null
   >(null);
@@ -134,7 +135,14 @@ export function App() {
           const pending = pendingRef.current;
           pendingRef.current = null;
           if (pending?.type === "create") {
-            socket?.send(JSON.stringify({ type: "create", playerCount: pending.playerCount, rounds: pending.rounds }));
+            socket?.send(
+              JSON.stringify({
+                type: "create",
+                playerCount: pending.playerCount,
+                rounds: pending.rounds,
+                withBots: pending.withBots,
+              }),
+            );
           }
           if (pending?.type === "join") {
             socket?.send(JSON.stringify({ type: "join", code: pending.code }));
@@ -359,10 +367,10 @@ export function App() {
     event.preventDefault();
     if (!requireName()) return;
     if (playerName) {
-      send({ type: "create", playerCount, rounds });
+      send({ type: "create", playerCount, rounds, withBots: playWithBots });
       return;
     }
-    pendingRef.current = { type: "create", playerCount, rounds };
+    pendingRef.current = { type: "create", playerCount, rounds, withBots: playWithBots };
     send({ type: "register", name });
   }
 
@@ -460,6 +468,14 @@ export function App() {
               <p className="hint">
                 {fa(playerCount)} نفر، هر نفر {fa(table.cardsEach)} برگ
               </p>
+              <label className="check">
+                <input
+                  type="checkbox"
+                  checked={playWithBots}
+                  onChange={(event) => setPlayWithBots(event.target.checked)}
+                />
+                بازی با ربات
+              </label>
               <button type="submit" className="home-choice">
                 <Icon name="plus" />
                 ساخت میز
@@ -724,22 +740,24 @@ export function App() {
         <section className="lobby-board">
           <img className="lobby-logo" src="/logo.png" alt="EXACT" width={170} />
           {joinNotice && <p className="join-notice">{joinNotice}</p>}
-          <div className="lobby-invite">
-            <button type="button" className="lobby-invite-side" onClick={() => void copyInvite()}>
-              <Icon name={copied ? "check" : "link"} />
-              <span>
-                <b>{copied ? "کپی شد" : "لینک بازی"}</b>
-                <small>اشتراک‌گذاری لینک</small>
-              </span>
-            </button>
-            <strong className="lobby-code">{view.roomCode}</strong>
-            <button type="button" className="lobby-invite-side" onClick={shareInvite}>
-              <span>
-                <b>ارسال لینک</b>
-              </span>
-              <Icon name="send" />
-            </button>
-          </div>
+          {!view.botsOnly && (
+            <div className="lobby-invite">
+              <button type="button" className="lobby-invite-side" onClick={() => void copyInvite()}>
+                <Icon name={copied ? "check" : "link"} />
+                <span>
+                  <b>{copied ? "کپی شد" : "لینک بازی"}</b>
+                  <small>اشتراک‌گذاری لینک</small>
+                </span>
+              </button>
+              <strong className="lobby-code">{view.roomCode}</strong>
+              <button type="button" className="lobby-invite-side" onClick={shareInvite}>
+                <span>
+                  <b>ارسال لینک</b>
+                </span>
+                <Icon name="send" />
+              </button>
+            </div>
+          )}
           {view.you === view.hostId ? (
             <button
               type="button"
@@ -755,7 +773,7 @@ export function App() {
             <p className="lobby-wait">منتظر شروع میزبان</p>
           )}
           <div className="lobby-actions">
-            {view.you === view.hostId && (
+            {view.you === view.hostId && !view.botsOnly && view.players.length < view.playerCount && (
               <button type="button" className="lobby-action" aria-label="بازی با ربات" onClick={() => send({ type: "fillBots" })}>
                 <span className="lobby-action-icon">
                   <Icon name="bot" />

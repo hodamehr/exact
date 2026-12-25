@@ -95,4 +95,5 @@ export type PlayerView = {
   winnerIds: string[];
   chat: ChatMessage[];
   canStart: boolean;
+  botsOnly: boolean;
 };
