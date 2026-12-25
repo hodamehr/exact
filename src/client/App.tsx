@@ -71,6 +71,7 @@ export function App() {
   const [homeStep, setHomeStep] = useState<"menu" | "create" | "join">("menu");
   const [showSettings, setShowSettings] = useState(false);
   const [showRules, setShowRules] = useState(false);
+  const [lobbyPanel, setLobbyPanel] = useState<"members" | "chat" | null>(null);
   const [settingsCount, setSettingsCount] = useState(4);
   const [settingsRounds, setSettingsRounds] = useState(1);
   const [prefs, setPrefs] = useState<PersonalPrefs>(loadPrefs);
@@ -147,6 +148,7 @@ export function App() {
           setShowSettings(false);
           setShowRules(false);
           setJoinNotice("");
+          setLobbyPanel(null);
           setHomeStep("menu");
           history.replaceState(null, "", "/");
           if (message.type === "closed") setError(message.error);
@@ -206,6 +208,16 @@ export function App() {
   useEffect(() => {
     savePrefs(prefs);
   }, [prefs]);
+
+  useEffect(() => {
+    const lobby = view?.phase === "lobby";
+    document.body.style.background = lobby ? "#f5f1e8" : "";
+    document.documentElement.style.background = lobby ? "#f5f1e8" : "";
+    return () => {
+      document.body.style.background = "";
+      document.documentElement.style.background = "";
+    };
+  }, [view?.phase]);
 
   useEffect(() => {
     if (!view || view.currentPlayerId !== view.you) return;
@@ -489,19 +501,68 @@ export function App() {
   );
   const shownPlays = view.currentTrick.length > 0 ? view.currentTrick : trickReveal ? (view.lastTrick?.plays ?? []) : [];
 
+  const lobbySeats = Array.from({ length: view.playerCount }, (_, index) => {
+    const hostSeat = view.players.find((player) => player.id === view.hostId)?.seat ?? 0;
+    const seat = (hostSeat + index) % view.playerCount;
+    return view.players.find((player) => player.seat === seat) ?? null;
+  });
+
   return (
-    <main className={`shell table-shell cards-${prefs.cardSize}`}>
+    <main className={view.phase === "lobby" ? "shell lobby-shell" : `shell table-shell cards-${prefs.cardSize}`}>
+      {view.phase === "lobby" ? (
+        <header className="lobby-top">
+          <div className="lobby-user">
+            <span className="lobby-avatar">
+              <Icon name="user" />
+              {view.you === view.hostId ? (
+                <span className="lobby-crown">
+                  <Icon name="crown" />
+                </span>
+              ) : null}
+            </span>
+            <span>{you?.name}</span>
+          </div>
+          <div className="lobby-tools">
+            <button
+              type="button"
+              className="lobby-tool"
+              aria-label="تنظیمات"
+              onClick={() => {
+                setShowSettings((open) => !open);
+                setShowRules(false);
+              }}
+            >
+              <span className="lobby-tool-icon">
+                <Icon name="gear" />
+              </span>
+              تنظیمات
+            </button>
+            <button
+              type="button"
+              className="lobby-tool"
+              aria-label="قوانین"
+              onClick={() => {
+                setShowRules((open) => !open);
+                setShowSettings(false);
+              }}
+            >
+              <span className="lobby-tool-icon">
+                <Icon name="book" />
+              </span>
+              قوانین
+            </button>
+          </div>
+        </header>
+      ) : (
       <header className="topbar">
         <div>
           <strong>اگزکت</strong>
           <span>{view.roomCode}</span>
         </div>
         <div className="topbar-actions">
-          {view.phase !== "lobby" && (
-            <span>
-              {fa(view.dealNumber)}/{fa(view.totalDeals)}
-            </span>
-          )}
+          <span>
+            {fa(view.dealNumber)}/{fa(view.totalDeals)}
+          </span>
           <button
             type="button"
             className="icon-btn icon-only"
@@ -528,6 +589,7 @@ export function App() {
           </button>
         </div>
       </header>
+      )}
 
       {error && <p className="error banner">{error}</p>}
 
@@ -649,64 +711,111 @@ export function App() {
       )}
 
       {view.phase === "lobby" && (
-        <section className="panel">
-          <h2>انتظار</h2>
-          <ul className="seat-list">
-            {view.players.map((player) => (
-              <li key={player.id}>
-                {player.name}
-                {player.id === view.hostId ? (
-                  <span className="host-mark" title="میزبان">
-                    <Icon name="crown" />
-                  </span>
-                ) : null}
-              </li>
-            ))}
-          </ul>
-          <p className="player-count">
-            <Icon name="users" />
-            {fa(view.players.length)}/{fa(view.playerCount)}
-          </p>
-          {joinNotice && <p className="join-notice">{joinNotice}</p>}
-          <div className="invite">
-            <input className="invite-link" readOnly value={inviteLink(view.roomCode, telegramBot, telegramApp)} />
-            <div className="row icon-row">
-              <button type="button" className="icon-btn" aria-label="ارسال در تلگرام" title="ارسال در تلگرام" onClick={shareInvite}>
-                <Icon name="send" />
-                ارسال
-              </button>
-              <button
-                type="button"
-                className="icon-btn"
-                aria-label={copied ? "کپی شد" : "کپی لینک میز"}
-                title={copied ? "کپی شد" : "کپی لینک میز"}
-                onClick={() => void copyInvite()}
-              >
-                <Icon name={copied ? "check" : "copy"} />
-                {copied ? "کپی شد" : "کپی"}
-              </button>
+        <section className="lobby-board">
+          <img className="lobby-logo" src="/logo.png" alt="EXACT" width={170} />
+          <div className={`lobby-table seats-${view.playerCount}`}>
+            <div className="lobby-felt">
+              <span className="lobby-spade">♠</span>
             </div>
+            {lobbySeats.map((player, index) => {
+              const angle = (-90 + (360 / view.playerCount) * index) * (Math.PI / 180);
+              const left = 50 + 46 * Math.cos(angle);
+              const top = 50 + 40 * Math.sin(angle);
+              return (
+                <div
+                  key={player?.id ?? `empty-${index}`}
+                  className={`lobby-seat${player ? " filled" : ""}`}
+                  style={{ left: `${left}%`, top: `${top}%` }}
+                >
+                  <span className="lobby-avatar">
+                    <Icon name="user" />
+                    {player?.id === view.hostId ? (
+                      <span className="lobby-crown">
+                        <Icon name="crown" />
+                      </span>
+                    ) : null}
+                  </span>
+                  <span className="lobby-seat-name">{player ? player.name : "در انتظار بازیکن"}</span>
+                </div>
+              );
+            })}
           </div>
-          {view.you === view.hostId && (
-            <div className="row icon-row">
-              <button type="button" className="icon-btn" aria-label="پر کردن با ربات" title="پر کردن با ربات" onClick={() => send({ type: "fillBots" })}>
-                <Icon name="bot" />
+          {joinNotice && <p className="join-notice">{joinNotice}</p>}
+          <div className="lobby-invite">
+            <button type="button" className="lobby-invite-side" onClick={() => void copyInvite()}>
+              <Icon name={copied ? "check" : "link"} />
+              <span>
+                <b>{copied ? "کپی شد" : "لینک بازی"}</b>
+                <small>اشتراک‌گذاری لینک</small>
+              </span>
+            </button>
+            <strong className="lobby-code">{view.roomCode}</strong>
+            <button type="button" className="lobby-invite-side" onClick={shareInvite}>
+              <span>
+                <b>ارسال لینک</b>
+              </span>
+              <Icon name="send" />
+            </button>
+          </div>
+          {view.you === view.hostId ? (
+            <button
+              type="button"
+              className="lobby-start"
+              aria-label="شروع بازی"
+              disabled={!view.canStart}
+              onClick={() => send({ type: "start" })}
+            >
+              <Icon name="play" />
+              شروع بازی
+            </button>
+          ) : (
+            <p className="lobby-wait">منتظر شروع میزبان</p>
+          )}
+          <div className="lobby-actions">
+            {view.you === view.hostId && (
+              <button type="button" className="lobby-action" aria-label="پر کردن با ربات" onClick={() => send({ type: "fillBots" })}>
+                <span className="lobby-action-icon">
+                  <Icon name="bot" />
+                </span>
                 ربات
               </button>
-              <button
-                type="button"
-                className="icon-btn"
-                aria-label="شروع بازی"
-                title="شروع بازی"
-                disabled={!view.canStart}
-                onClick={() => send({ type: "start" })}
-              >
-                <Icon name="play" />
-                شروع
-              </button>
-            </div>
+            )}
+            <button
+              type="button"
+              className="lobby-action"
+              onClick={() => setLobbyPanel((panel) => (panel === "members" ? null : "members"))}
+            >
+              <span className="lobby-action-icon">
+                <Icon name="users" />
+              </span>
+              اعضای میز
+            </button>
+            <button
+              type="button"
+              className="lobby-action"
+              onClick={() => setLobbyPanel((panel) => (panel === "chat" ? null : "chat"))}
+            >
+              <span className="lobby-action-icon">
+                <Icon name="chat" />
+              </span>
+              چت
+            </button>
+          </div>
+          {lobbyPanel === "members" && (
+            <ul className="lobby-members">
+              {view.players.map((player) => (
+                <li key={player.id}>
+                  {player.name}
+                  {player.id === view.hostId ? " · میزبان" : ""}
+                </li>
+              ))}
+            </ul>
           )}
-          <button type="button" className="text-button" onClick={() => send({ type: "leave" })}>
+          <p className="lobby-share-hint">
+            <Icon name="share" />
+            لینک بازی را با دوستان خود به اشتراک بگذارید
+          </p>
+          <button type="button" className="text-button lobby-leave" onClick={() => send({ type: "leave" })}>
             میز جدید بسازم
           </button>
         </section>
@@ -925,6 +1034,7 @@ export function App() {
         </>
       )}
 
+      {(view.phase !== "lobby" || lobbyPanel === "chat") && (
       <section className="chat">
         <h2>چت</h2>
         <div className="chat-log">
@@ -954,6 +1064,7 @@ export function App() {
           </button>
         </form>
       </section>
+      )}
     </main>
   );
 }
