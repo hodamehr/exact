@@ -530,6 +530,27 @@ label.check input {
   overflow: auto;
 }
 
+.chat-compose {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  direction: ltr;
+}
+
+.chat-compose input {
+  flex: 1;
+  direction: rtl;
+  text-align: right;
+}
+
+.lobby-shell .chat-compose input {
+  height: 44px;
+  border-radius: 12px;
+  background: #fbf8f1;
+  color: #1d4a3c;
+  border: 1px solid #d6b15e;
+}
+
 .error {
   color: #ffd0d0;
 }
@@ -665,20 +686,13 @@ input.invite-link {
   margin: 18px 0 8px;
 }
 
-.lobby-felt {
-  position: absolute;
-  inset: 38px 28px;
-  border-radius: 50%;
-  background: #1d4a3c;
-  border: 8px solid #d6b15e;
-  box-shadow: inset 0 0 0 3px #16382e;
-  display: grid;
-  place-items: center;
-}
-
 .lobby-spade {
-  color: rgba(245, 241, 232, 0.28);
-  font-size: 42px;
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  color: rgba(29, 74, 60, 0.22);
+  font-size: 56px;
   line-height: 1;
 }
 
@@ -692,37 +706,27 @@ input.invite-link {
 }
 
 .lobby-seat-name {
-  background: #1d4a3c;
-  color: #f5f1e8;
-  border-radius: 999px;
-  padding: 2px 8px;
-  font-size: 11px;
+  color: #54796c;
+  font-size: 13px;
+  font-weight: 600;
   max-width: 92px;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
-.lobby-table.seats-7 .lobby-avatar,
-.lobby-table.seats-8 .lobby-avatar,
-.lobby-table.seats-10 .lobby-avatar,
-.lobby-table.seats-12 .lobby-avatar,
-.lobby-table.seats-13 .lobby-avatar,
-.lobby-table.seats-7 .lobby-tool-icon,
+.lobby-seat.filled .lobby-seat-name {
+  color: #1d4a3c;
+  font-size: 15px;
+  font-weight: 700;
+}
+
+.lobby-table.seats-7 .lobby-seat,
 .lobby-table.seats-8 .lobby-seat,
 .lobby-table.seats-10 .lobby-seat,
 .lobby-table.seats-12 .lobby-seat,
 .lobby-table.seats-13 .lobby-seat {
   width: 72px;
-}
-
-.lobby-table.seats-7 .lobby-avatar,
-.lobby-table.seats-8 .lobby-avatar,
-.lobby-table.seats-10 .lobby-avatar,
-.lobby-table.seats-12 .lobby-avatar,
-.lobby-table.seats-13 .lobby-avatar {
-  width: 34px;
-  height: 34px;
 }
 
 .lobby-invite {

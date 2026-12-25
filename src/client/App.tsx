@@ -71,7 +71,8 @@ export function App() {
   const [homeStep, setHomeStep] = useState<"menu" | "create" | "join">("menu");
   const [showSettings, setShowSettings] = useState(false);
   const [showRules, setShowRules] = useState(false);
-  const [lobbyPanel, setLobbyPanel] = useState<"members" | "chat" | null>(null);
+  const [lobbyPanel, setLobbyPanel] = useState<"members" | null>(null);
+  const chatInputRef = useRef<HTMLInputElement | null>(null);
   const [settingsCount, setSettingsCount] = useState(4);
   const [settingsRounds, setSettingsRounds] = useState(1);
   const [prefs, setPrefs] = useState<PersonalPrefs>(loadPrefs);
@@ -714,9 +715,7 @@ export function App() {
         <section className="lobby-board">
           <img className="lobby-logo" src="/logo.png" alt="EXACT" width={170} />
           <div className={`lobby-table seats-${view.playerCount}`}>
-            <div className="lobby-felt">
-              <span className="lobby-spade">♠</span>
-            </div>
+            <span className="lobby-spade">♠</span>
             {lobbySeats.map((player, index) => {
               const angle = (-90 + (360 / view.playerCount) * index) * (Math.PI / 180);
               const left = 50 + 46 * Math.cos(angle);
@@ -727,14 +726,6 @@ export function App() {
                   className={`lobby-seat${player ? " filled" : ""}`}
                   style={{ left: `${left}%`, top: `${top}%` }}
                 >
-                  <span className="lobby-avatar">
-                    <Icon name="user" />
-                    {player?.id === view.hostId ? (
-                      <span className="lobby-crown">
-                        <Icon name="crown" />
-                      </span>
-                    ) : null}
-                  </span>
                   <span className="lobby-seat-name">{player ? player.name : "در انتظار بازیکن"}</span>
                 </div>
               );
@@ -793,7 +784,7 @@ export function App() {
             <button
               type="button"
               className="lobby-action"
-              onClick={() => setLobbyPanel((panel) => (panel === "chat" ? null : "chat"))}
+              onClick={() => chatInputRef.current?.focus()}
             >
               <span className="lobby-action-icon">
                 <Icon name="chat" />
@@ -1034,20 +1025,20 @@ export function App() {
         </>
       )}
 
-      {(view.phase !== "lobby" || lobbyPanel === "chat") && (
       <section className="chat">
-        <h2>چت</h2>
-        <div className="chat-log">
-          {view.chat.map((message) => (
-            <p key={message.id}>
-              <strong>{message.name}: </strong>
-              {message.text}
-            </p>
-          ))}
-          <div ref={chatEndRef} />
-        </div>
+        {view.chat.length > 0 && (
+          <div className="chat-log">
+            {view.chat.map((message) => (
+              <p key={message.id}>
+                <strong>{message.name}: </strong>
+                {message.text}
+              </p>
+            ))}
+            <div ref={chatEndRef} />
+          </div>
+        )}
         <form
-          className="row"
+          className="chat-compose"
           onSubmit={(event) => {
             event.preventDefault();
             send({ type: "chat", text: chatText });
@@ -1055,6 +1046,7 @@ export function App() {
           }}
         >
           <input
+            ref={chatInputRef}
             value={chatText}
             onChange={(event) => setChatText(event.target.value)}
             maxLength={200}
@@ -1064,7 +1056,6 @@ export function App() {
           </button>
         </form>
       </section>
-      )}
     </main>
   );
 }
