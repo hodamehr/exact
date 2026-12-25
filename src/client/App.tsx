@@ -9,6 +9,7 @@ type ServerMessage =
   | { type: "welcome"; id: string }
   | { type: "registered"; id: string; name: string; token: string }
   | { type: "state"; view: PlayerView }
+  | { type: "left" }
   | { type: "error"; error: string };
 
 const TOKEN_KEY = "exact.token";
@@ -18,6 +19,25 @@ function wsUrl(): string {
   return `${protocol}://${location.host}/ws`;
 }
 
+function normalizeRoom(value: string | null | undefined): string {
+  const code = value?.trim().toUpperCase() ?? "";
+  return /^[A-Z0-9]{4}$/.test(code) ? code : "";
+}
+
+function roomFromUrl(): string {
+  const query = normalizeRoom(new URLSearchParams(location.search).get("room"));
+  if (query) return query;
+  const path = location.pathname.match(/\/join\/([A-Za-z0-9]{4})\/?$/i);
+  if (path) return path[1].toUpperCase();
+  const hash = location.hash.replace(/^#\/?/, "");
+  const hashRoom = hash.match(/^(?:join\/|room=)?([A-Za-z0-9]{4})$/i);
+  return hashRoom ? hashRoom[1].toUpperCase() : "";
+}
+
+function inviteLink(code: string): string {
+  return `${location.origin}/join/${code}`;
+}
+
 export function App() {
   const telegramName = useMemo(() => setupTelegram(), []);
   const [name, setName] = useState(telegramName ?? "");
@@ -25,7 +45,11 @@ export function App() {
   const [connected, setConnected] = useState(false);
   const [view, setView] = useState<PlayerView | null>(null);
   const [error, setError] = useState("");
-  const [joinCode, setJoinCode] = useState("");
+  const [joinCode, setJoinCode] = useState(roomFromUrl);
+  const [copied, setCopied] = useState(false);
+  const [showCreate, setShowCreate] = useState(false);
+  const invitedRoom = roomFromUrl();
+  const autoJoinRef = useRef(false);
   const [playerCount, setPlayerCount] = useState(4);
   const [rounds, setRounds] = useState(1);
   const [chatText, setChatText] = useState("");
@@ -45,7 +69,7 @@ export function App() {
     socket.onopen = () => {
       setConnected(true);
       const token = localStorage.getItem(TOKEN_KEY);
-      if (token) socket.send(JSON.stringify({ type: "resume", token }));
+      if (token) socket.send(JSON.stringify({ type: "resume", token, room: roomFromUrl() }));
     };
     socket.onclose = () => setConnected(false);
     socket.onmessage = (event) => {
@@ -64,6 +88,10 @@ export function App() {
         }
       }
       if (message.type === "state") setView(message.view);
+      if (message.type === "left") {
+        setView(null);
+        history.replaceState(null, "", "/");
+      }
       if (message.type === "error") {
         if (pendingRef.current && message.error === "این نام قبلاً ثبت شده است") {
           socket.send(JSON.stringify({ type: "login", name: nameRef.current }));
@@ -79,6 +107,30 @@ export function App() {
   useEffect(() => {
     chatEndRef.current?.scrollIntoView({ behavior: "smooth" });
   }, [view?.chat.length]);
+
+  useEffect(() => {
+    if (!view?.roomCode) return;
+    history.replaceState(null, "", `/join/${view.roomCode}`);
+  }, [view?.roomCode]);
+
+  useEffect(() => {
+    if (autoJoinRef.current) return;
+    if (!connected || !playerName || !invitedRoom || view) return;
+    autoJoinRef.current = true;
+    send({ type: "join", code: invitedRoom });
+  }, [connected, playerName, invitedRoom, view]);
+
+  async function copyInvite() {
+    if (!view?.roomCode) return;
+    const link = inviteLink(view.roomCode);
+    try {
+      await navigator.clipboard.writeText(link);
+      setCopied(true);
+      window.setTimeout(() => setCopied(false), 2000);
+    } catch {
+      setError("کپی لینک انجام نشد؛ لینک را دستی بردارید");
+    }
+  }
 
   function send(payload: unknown) {
     setError("");
@@ -107,11 +159,12 @@ export function App() {
   function joinTable(event: FormEvent) {
     event.preventDefault();
     if (!requireName()) return;
+    const code = (invitedRoom || joinCode).trim().toUpperCase();
     if (playerName) {
-      send({ type: "join", code: joinCode });
+      send({ type: "join", code });
       return;
     }
-    pendingRef.current = { type: "join", code: joinCode };
+    pendingRef.current = { type: "join", code };
     send({ type: "register", name });
   }
 
@@ -126,51 +179,71 @@ export function App() {
         <section className="panel">
           <h1>اگزکت</h1>
           <p className="motto">دقیق بگو، دقیق بگیر</p>
-          {playerName ? <p>سلام {playerName}</p> : <p>نام خود را بنویسید و میز بسازید.</p>}
+          {invitedRoom && !showCreate ? (
+            <p>برای پیوستن به میز {invitedRoom} نام خود را بنویسید.</p>
+          ) : playerName ? (
+            <p>سلام {playerName}</p>
+          ) : (
+            <p>نام خود را بنویسید و میز بسازید.</p>
+          )}
           {!playerName && (
             <label>
               نام
               <input value={name} onChange={(event) => setName(event.target.value)} maxLength={24} />
             </label>
           )}
-          <form className="stack" onSubmit={createTable}>
-            <label>
-              تعداد بازیکن
-              <select value={playerCount} onChange={(event) => setPlayerCount(Number(event.target.value))}>
-                {ALLOWED_PLAYER_COUNTS.map((count) => (
-                  <option key={count} value={count}>
-                    {fa(count)} نفره · {fa(PLAYER_TABLE[count].cardsEach)} برگ
-                  </option>
-                ))}
-              </select>
-            </label>
-            <label>
-              تعداد دور
-              <select value={rounds} onChange={(event) => setRounds(Number(event.target.value))}>
-                {[1, 2, 3, 4].map((count) => (
-                  <option key={count} value={count}>
-                    {fa(count)} دور
-                  </option>
-                ))}
-              </select>
-            </label>
-            <p className="hint">
-              {fa(playerCount)} نفر، هر نفر {fa(table.cardsEach)} برگ
-              {table.twosRemoved > 0 ? `، ${fa(table.twosRemoved)} تا ۲ حذف می‌شود` : ""}
-            </p>
-            <button type="submit">ساخت میز</button>
-          </form>
-          <p className="divider">یا با کد به میز دوستتان بپیوندید</p>
-          <form className="row" onSubmit={joinTable}>
-            <input
-              className="code"
-              value={joinCode}
-              onChange={(event) => setJoinCode(event.target.value.toUpperCase())}
-              placeholder="کد میز"
-              maxLength={4}
-            />
-            <button type="submit">پیوستن</button>
-          </form>
+          {invitedRoom && !showCreate && (
+            <>
+              <form className="stack" onSubmit={joinTable}>
+                <button type="submit">پیوستن به میز {invitedRoom}</button>
+              </form>
+              <button type="button" className="text-button" onClick={() => setShowCreate(true)}>
+                میز جدا برای خودم بسازم
+              </button>
+            </>
+          )}
+          {(!invitedRoom || showCreate) && (
+            <>
+              <form className="stack" onSubmit={createTable}>
+                <label>
+                  تعداد بازیکن
+                  <select value={playerCount} onChange={(event) => setPlayerCount(Number(event.target.value))}>
+                    {ALLOWED_PLAYER_COUNTS.map((count) => (
+                      <option key={count} value={count}>
+                        {fa(count)} نفره · {fa(PLAYER_TABLE[count].cardsEach)} برگ
+                      </option>
+                    ))}
+                  </select>
+                </label>
+                <label>
+                  تعداد دور
+                  <select value={rounds} onChange={(event) => setRounds(Number(event.target.value))}>
+                    {[1, 2, 3, 4].map((count) => (
+                      <option key={count} value={count}>
+                        {fa(count)} دور
+                      </option>
+                    ))}
+                  </select>
+                </label>
+                <p className="hint">
+                  {fa(playerCount)} نفر، هر نفر {fa(table.cardsEach)} برگ
+                  {table.twosRemoved > 0 ? `، ${fa(table.twosRemoved)} تا ۲ حذف می‌شود` : ""}
+                </p>
+                <button type="submit">{invitedRoom ? "میز جدا برای خودم بسازم" : "ساخت میز"}</button>
+              </form>
+              <p className="divider">یا با کد به میز دوستتان بپیوندید</p>
+              <form className="row" onSubmit={joinTable}>
+                <input
+                  className="code"
+                  value={joinCode}
+                  onChange={(event) => setJoinCode(event.target.value.toUpperCase())}
+                  placeholder="کد میز"
+                  maxLength={4}
+                />
+                <button type="submit">پیوستن</button>
+              </form>
+            </>
+          )}
           {error && <p className="error">{error}</p>}
         </section>
       </main>
@@ -216,6 +289,13 @@ export function App() {
           <p>
             {fa(view.players.length)} از {fa(view.playerCount)} نفر
           </p>
+          <p className="hint">این لینک را برای دوستانتان بفرستید تا به همین میز بیایند.</p>
+          <div className="invite">
+            <input className="invite-link" readOnly value={inviteLink(view.roomCode)} />
+            <button type="button" onClick={() => void copyInvite()}>
+              {copied ? "کپی شد" : "کپی لینک میز"}
+            </button>
+          </div>
           {view.you === view.hostId && (
             <div className="row">
               <button type="button" onClick={() => send({ type: "fillBots" })}>
@@ -226,6 +306,9 @@ export function App() {
               </button>
             </div>
           )}
+          <button type="button" className="text-button" onClick={() => send({ type: "leave" })}>
+            میز جدید بسازم
+          </button>
         </section>
       )}
 

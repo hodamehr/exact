@@ -1,5 +1,5 @@
 import { createServer } from "node:http";
-import { readFileSync, existsSync } from "node:fs";
+import { readFileSync, existsSync, statSync } from "node:fs";
 import { extname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { WebSocketServer, type WebSocket } from "ws";
@@ -105,15 +105,56 @@ function attachRegistered(client: Client, player: { id: string; name: string; to
   client.name = player.name;
   client.token = player.token;
   client.registered = true;
-  const room = findRoomByPlayer(player.id);
-  client.roomCode = room?.code ?? null;
+  client.roomCode = null;
   send(client.socket, {
     type: "registered",
     id: player.id,
     name: player.name,
     token: player.token,
   });
-  if (room) broadcastRoom(room);
+}
+
+function leaveRoom(client: Client, dropSeat: boolean) {
+  const room = findRoomByPlayer(client.id) ?? getRoom(client);
+  client.roomCode = null;
+  if (!room) return;
+  if (room.game || !dropSeat) return;
+  room.players = room.players.filter((player) => player.id !== client.id);
+  const humans = room.players.filter((player) => !player.isBot);
+  if (humans.length === 0) {
+    if (room.botTimer) clearTimeout(room.botTimer);
+    rooms.delete(room.code);
+    return;
+  }
+  if (room.hostId === client.id) room.hostId = humans[0].id;
+  broadcastRoom(room);
+}
+
+function enterRoom(client: Client, code: string): boolean {
+  const room = rooms.get(code);
+  if (!room) {
+    send(client.socket, { type: "error", error: "میز پیدا نشد" });
+    return false;
+  }
+  if (room.players.some((player) => player.id === client.id)) {
+    client.roomCode = room.code;
+    broadcastRoom(room);
+    return true;
+  }
+  if (room.game) {
+    send(client.socket, { type: "error", error: "بازی این میز شروع شده است" });
+    return false;
+  }
+  if (room.players.length >= room.playerCount) {
+    send(client.socket, { type: "error", error: "میز پر است" });
+    return false;
+  }
+  const previous = findRoomByPlayer(client.id);
+  if (previous && previous.code !== room.code) leaveRoom(client, true);
+  room.players.push({ id: client.id, name: client.name, isBot: false });
+  client.roomCode = room.code;
+  broadcastRoom(room);
+  return true;
 }
 
 function requireRegistered(client: Client): boolean {
@@ -162,6 +203,16 @@ function handleMessage(client: Client, raw: string) {
       return;
     }
     attachRegistered(client, player);
+    const wanted = String(message.room ?? "").trim().toUpperCase();
+    if (wanted) enterRoom(client, wanted);
+    else leaveRoom(client, true);
+    return;
+  }
+
+  if (type === "leave") {
+    if (!requireRegistered(client)) return;
+    leaveRoom(client, true);
+    send(client.socket, { type: "left" });
     return;
   }
 
@@ -197,6 +248,7 @@ function handleMessage(client: Client, raw: string) {
       send(client.socket, { type: "error", error: "تعداد دور نامعتبر است" });
       return;
     }
+    leaveRoom(client, true);
     const room: Room = {
       code: roomCode(),
       hostId: client.id,
@@ -216,27 +268,7 @@ function handleMessage(client: Client, raw: string) {
   if (type === "join") {
     if (!requireRegistered(client)) return;
     const code = String(message.code ?? "").trim().toUpperCase();
-    const room = rooms.get(code);
-    if (!room) {
-      send(client.socket, { type: "error", error: "میز پیدا نشد" });
-      return;
-    }
-    if (room.game) {
-      send(client.socket, { type: "error", error: "بازی این میز شروع شده است" });
-      return;
-    }
-    if (room.players.some((player) => player.id === client.id)) {
-      client.roomCode = room.code;
-      broadcastRoom(room);
-      return;
-    }
-    if (room.players.length >= room.playerCount) {
-      send(client.socket, { type: "error", error: "میز پر است" });
-      return;
-    }
-    room.players.push({ id: client.id, name: client.name, isBot: false });
-    client.roomCode = room.code;
-    broadcastRoom(room);
+    enterRoom(client, code);
     return;
   }
 
@@ -366,7 +398,8 @@ const server = createServer((req, res) => {
 
   const urlPath = req.url === "/" ? "/index.html" : (req.url ?? "/index.html");
   const filePath = join(DIST, urlPath.replace(/\?.*$/, ""));
-  if (!filePath.startsWith(DIST) || !existsSync(filePath)) {
+  const isFile = filePath.startsWith(DIST) && existsSync(filePath) && statSync(filePath).isFile();
+  if (!isFile) {
     const index = join(DIST, "index.html");
     res.writeHead(200, { "content-type": "text/html; charset=utf-8" });
     res.end(readFileSync(index));

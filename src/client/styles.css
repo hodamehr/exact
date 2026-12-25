@@ -103,6 +103,13 @@ button:disabled {
   cursor: default;
 }
 
+button.text-button {
+  background: transparent;
+  color: #f4efe4;
+  text-decoration: underline;
+  padding: 4px;
+}
+
 .card-btn:disabled {
   opacity: 1;
 }
@@ -286,4 +293,16 @@ button:disabled {
 .you-line {
   text-align: center;
   opacity: 0.8;
+}
+
+.invite {
+  display: grid;
+  gap: 8px;
+  margin: 8px 0 12px;
+}
+
+input.invite-link {
+  direction: ltr;
+  text-align: left;
+  font-size: 13px;
 }
