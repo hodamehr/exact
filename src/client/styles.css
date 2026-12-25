@@ -171,6 +171,9 @@ button.text-button {
   height: auto;
   display: block;
   margin-bottom: 18px;
+  background: transparent;
+  filter: none;
+  box-shadow: none;
 }
 
 .home-card label,
