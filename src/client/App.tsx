@@ -396,6 +396,16 @@ export function App() {
     view.dealNumber < view.totalDeals ? view.queue[view.dealNumber % view.playerCount] : null;
   const nextRulerName = view.players.find((player) => player.id === nextRulerId)?.name ?? null;
   const hand = sortHand(view.hand, prefs.handSort === "trump" ? view.trump : null);
+  const lastTrickWinnerName = view.lastTrick
+    ? (view.players.find((player) => player.id === view.lastTrick?.winnerId)?.name ?? null)
+    : null;
+  const trickReveal = Boolean(
+    view.phase === "playing" && view.lastTrick && view.currentTrick.length === 0 && !view.currentPlayerId,
+  );
+  const waitingLead = Boolean(
+    view.phase === "playing" && view.lastTrick && view.currentTrick.length === 0 && view.currentPlayerId,
+  );
+  const shownPlays = view.currentTrick.length > 0 ? view.currentTrick : trickReveal ? (view.lastTrick?.plays ?? []) : [];
 
   return (
     <main className={`shell table-shell cards-${prefs.cardSize}`}>
@@ -688,22 +698,31 @@ export function App() {
 
           {view.phase !== "dealEnd" && view.phase !== "gameOver" && (
           <section className="trick">
-            {view.phase === "playing" && (
+            {trickReveal && lastTrickWinnerName && (
+              <p className="trick-result">
+                {view.lastTrick?.winnerId === view.you ? "دست مال شما بود" : `دست مال ${lastTrickWinnerName} بود`}
+              </p>
+            )}
+            {waitingLead && lastTrickWinnerName && (
+              <p className="trick-result">
+                {view.you === view.currentPlayerId
+                  ? "دست مال شما بود. برگ اول را بیندازید"
+                  : `دست مال ${lastTrickWinnerName} بود`}
+              </p>
+            )}
+            {view.phase === "playing" && !trickReveal && !waitingLead && (
               <p className="hint">
                 {ledSuit
                   ? `خال زمینه: ${SUIT_SYMBOL[ledSuit]} ${SUIT_LABEL[ledSuit]}`
                   : "شروع دست با هر کارتی آزاد است"}
               </p>
             )}
-            {(view.currentTrick.length > 0 ? view.currentTrick : view.lastTrick?.plays ?? []).map((play) => (
+            {shownPlays.map((play) => (
               <div key={`${play.playerId}-${cardId(play.card)}`} className="played">
                 <small>{view.players.find((player) => player.id === play.playerId)?.name}</small>
                 <CardFace card={play.card} />
               </div>
             ))}
-            {view.lastTrick && view.currentTrick.length === 0 && view.phase === "playing" && (
-              <p>برنده دست: {view.players.find((player) => player.id === view.lastTrick?.winnerId)?.name}</p>
-            )}
           </section>
           )}
 

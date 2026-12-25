@@ -240,6 +240,15 @@ button.danger {
   color: #fff8e8;
 }
 
+.trick-result {
+  width: 100%;
+  margin: 0 0 8px;
+  text-align: center;
+  color: #f0d48a;
+  font-size: 1.05rem;
+  font-weight: 700;
+}
+
 .trick,
 .hand,
 .bid-grid {

@@ -45,9 +45,13 @@ type Room = {
   game: ExactGame | null;
   chat: ChatMessage[];
   botTimer: ReturnType<typeof setTimeout> | null;
+  trickRevealTimer: ReturnType<typeof setTimeout> | null;
+  revealingTrick: boolean;
+  revealedTrickKey: string;
 };
 
 const BOT_DELAY_MS = Number(process.env.BOT_DELAY_MS ?? 850);
+const TRICK_REVEAL_MS = Number(process.env.TRICK_REVEAL_MS ?? 1800);
 
 const clients = new Map<WebSocket, Client>();
 const rooms = new Map<string, Room>();
@@ -74,19 +78,21 @@ function send(socket: WebSocket, payload: unknown) {
 function broadcastRoom(room: Room) {
   for (const client of clients.values()) {
     if (client.roomCode !== room.code) continue;
-    send(client.socket, {
-      type: "state",
-      view: toPlayerView({
-        roomCode: room.code,
-        hostId: room.hostId,
-        you: client.id,
-        game: room.game,
-        lobbyPlayers: room.players,
-        playerCount: room.playerCount,
-        rounds: room.rounds,
-        chat: room.chat,
-      }),
+    const view = toPlayerView({
+      roomCode: room.code,
+      hostId: room.hostId,
+      you: client.id,
+      game: room.game,
+      lobbyPlayers: room.players,
+      playerCount: room.playerCount,
+      rounds: room.rounds,
+      chat: room.chat,
     });
+    if (room.revealingTrick) {
+      view.currentPlayerId = null;
+      view.legalCards = [];
+    }
+    send(client.socket, { type: "state", view });
   }
 }
 
@@ -129,8 +135,20 @@ function roomClients(room: Room): Client[] {
   );
 }
 
+function clearTrickReveal(room: Room) {
+  if (room.trickRevealTimer) clearTimeout(room.trickRevealTimer);
+  room.trickRevealTimer = null;
+  room.revealingTrick = false;
+}
+
+function trickKey(game: ExactGame): string {
+  if (!game.lastTrick) return "";
+  return game.lastTrick.plays.map((play) => `${play.playerId}:${play.card.suit}:${play.card.rank}`).join("|");
+}
+
 function closeRoom(room: Room, message: string) {
   if (room.botTimer) clearTimeout(room.botTimer);
+  clearTrickReveal(room);
   for (const client of roomClients(room)) {
     client.roomCode = null;
     send(client.socket, { type: "closed", error: message });
@@ -147,6 +165,7 @@ function leaveRoom(client: Client, dropSeat: boolean) {
   const humans = room.players.filter((player) => !player.isBot);
   if (humans.length === 0) {
     if (room.botTimer) clearTimeout(room.botTimer);
+    clearTrickReveal(room);
     rooms.delete(room.code);
     return;
   }
@@ -204,6 +223,31 @@ function scheduleBots(room: Room) {
 }
 
 function pushState(room: Room) {
+  const game = room.game;
+  const key = game ? trickKey(game) : "";
+  if (
+    game &&
+    game.phase === "playing" &&
+    game.currentTrick.length === 0 &&
+    game.lastTrick &&
+    key &&
+    room.revealedTrickKey !== key
+  ) {
+    room.revealedTrickKey = key;
+    room.revealingTrick = true;
+    if (room.botTimer) {
+      clearTimeout(room.botTimer);
+      room.botTimer = null;
+    }
+    broadcastRoom(room);
+    room.trickRevealTimer = setTimeout(() => {
+      room.trickRevealTimer = null;
+      room.revealingTrick = false;
+      broadcastRoom(room);
+      scheduleBots(room);
+    }, TRICK_REVEAL_MS);
+    return;
+  }
   broadcastRoom(room);
   scheduleBots(room);
 }
@@ -320,6 +364,8 @@ function handleMessage(client: Client, raw: string) {
       clearTimeout(room.botTimer);
       room.botTimer = null;
     }
+    clearTrickReveal(room);
+    room.revealedTrickKey = "";
     room.game = null;
     room.players = room.players.filter((player) => !player.isBot);
     broadcastRoom(room);
@@ -383,6 +429,9 @@ function handleMessage(client: Client, raw: string) {
       game: null,
       chat: [],
       botTimer: null,
+      trickRevealTimer: null,
+      revealingTrick: false,
+      revealedTrickKey: "",
     };
     rooms.set(room.code, room);
     client.roomCode = room.code;
@@ -460,6 +509,10 @@ function handleMessage(client: Client, raw: string) {
 
   if (type === "play") {
     if (!room.game) return;
+    if (room.revealingTrick) {
+      send(client.socket, { type: "error", error: "اول برنده دست اعلام می‌شود" });
+      return;
+    }
     const card = message.card as Card;
     const result = room.game.playCard(client.id, card);
     if (!result.ok) {
