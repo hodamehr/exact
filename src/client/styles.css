@@ -309,17 +309,17 @@ button.home-choice-secondary {
   min-height: 0;
 }
 
-.settings-footer {
+.settings-credit {
   flex: 0 0 auto;
   margin: 0;
   padding: 10px 12px;
   text-align: center;
-  border-top: 1px solid #d6b15e;
-  color: #54796c;
-  font-size: 12px;
+  border-bottom: 1px solid #d6b15e;
+  color: #1d4a3c;
+  font-size: 13px;
+  font-weight: 600;
   letter-spacing: 0.04em;
   direction: ltr;
-  background: inherit;
 }
 
 button.danger {
@@ -579,9 +579,10 @@ label.check input {
 }
 
 .chat-log {
-  height: 112px;
+  height: auto;
+  max-height: 112px;
+  min-height: 0;
   overflow: auto;
-  min-height: 112px;
 }
 
 .chat-log p {
@@ -601,6 +602,7 @@ label.check input {
 .chat-full .chat-log {
   flex: 1;
   height: auto;
+  max-height: none;
   min-height: 0;
 }
 

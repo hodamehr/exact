@@ -605,6 +605,7 @@ export function App() {
 
       {showSettings && (
         <section className="panel settings">
+          <p className="settings-credit">Design by HVMehr</p>
           <div className="settings-body">
           <h2>تنظیمات من</h2>
           <p className="hint">این‌ها فقط صفحه خودتان را عوض می‌کند.</p>
@@ -716,7 +717,6 @@ export function App() {
             </>
           )}
           </div>
-          <footer className="settings-footer">Design by HVMehr</footer>
         </section>
       )}
 
@@ -998,26 +998,30 @@ export function App() {
       )}
 
       <section className={chatFull ? "chat chat-full" : "chat"}>
-        <div className="chat-bar">
-          <button
-            type="button"
-            className="chat-expand"
-            aria-label={chatFull ? "بستن تمام‌صفحه" : "چت تمام‌صفحه"}
-            title={chatFull ? "بستن تمام‌صفحه" : "چت تمام‌صفحه"}
-            onClick={() => setChatFull((open) => !open)}
-          >
-            <Icon name={chatFull ? "close" : "expand"} />
-          </button>
-        </div>
-        <div className="chat-log" ref={chatLogRef}>
-          {view.chat.map((message) => (
-            <p key={message.id}>
-              <strong>{message.name}: </strong>
-              {message.text}
-            </p>
-          ))}
-          <div ref={chatEndRef} />
-        </div>
+        {(view.chat.length > 0 || chatFull) && (
+          <div className="chat-bar">
+            <button
+              type="button"
+              className="chat-expand"
+              aria-label={chatFull ? "بستن تمام‌صفحه" : "چت تمام‌صفحه"}
+              title={chatFull ? "بستن تمام‌صفحه" : "چت تمام‌صفحه"}
+              onClick={() => setChatFull((open) => !open)}
+            >
+              <Icon name={chatFull ? "close" : "expand"} />
+            </button>
+          </div>
+        )}
+        {(view.chat.length > 0 || chatFull) && (
+          <div className="chat-log" ref={chatLogRef}>
+            {view.chat.map((message) => (
+              <p key={message.id}>
+                <strong>{message.name}: </strong>
+                {message.text}
+              </p>
+            ))}
+            <div ref={chatEndRef} />
+          </div>
+        )}
         <form
           className="chat-compose"
           onSubmit={(event) => {
