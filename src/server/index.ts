@@ -542,12 +542,24 @@ const server = createServer(async (req, res) => {
   const filePath = join(DIST, urlPath);
   const isFile = filePath.startsWith(DIST) && existsSync(filePath) && statSync(filePath).isFile();
   if (!isFile) {
+    if (path.startsWith("/assets/") || path.startsWith("/cards/")) {
+      res.writeHead(404, { "content-type": "text/plain; charset=utf-8" });
+      res.end("Not found");
+      return;
+    }
     const index = join(DIST, "index.html");
-    res.writeHead(200, { "content-type": "text/html; charset=utf-8" });
+    res.writeHead(200, {
+      "content-type": "text/html; charset=utf-8",
+      "cache-control": "no-store",
+    });
     res.end(readFileSync(index));
     return;
   }
-  res.writeHead(200, { "content-type": MIME[extname(filePath)] ?? "application/octet-stream" });
+  const headers: Record<string, string> = {
+    "content-type": MIME[extname(filePath)] ?? "application/octet-stream",
+  };
+  if (urlPath === "/index.html") headers["cache-control"] = "no-store";
+  res.writeHead(200, headers);
   res.end(readFileSync(filePath));
 });
 
