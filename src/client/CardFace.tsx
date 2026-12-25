@@ -97,7 +97,14 @@ export function CardFace({ card, dim = false }: { card: Card; dim?: boolean }) {
       aria-label={`${label} ${symbol}`}
     >
       {face ? (
-        <img className="card-image" src={`/cards/${face}-${card.suit}.svg`} alt="" />
+        <img
+          className="card-image"
+          src={`/cards/${face}-${card.suit}.webp`}
+          alt=""
+          width={276}
+          height={390}
+          decoding="async"
+        />
       ) : (
         <>
           <span className="card-corner top">

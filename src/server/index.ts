@@ -505,6 +505,7 @@ const MIME: Record<string, string> = {
   ".js": "text/javascript; charset=utf-8",
   ".css": "text/css; charset=utf-8",
   ".svg": "image/svg+xml",
+  ".webp": "image/webp",
   ".json": "application/json",
 };
 
@@ -582,6 +583,7 @@ const server = createServer(async (req, res) => {
     "content-type": MIME[extname(filePath)] ?? "application/octet-stream",
   };
   if (urlPath === "/index.html") headers["cache-control"] = "no-store";
+  if (urlPath.startsWith("/cards/")) headers["cache-control"] = "public, max-age=31536000, immutable";
   res.writeHead(200, headers);
   res.end(readFileSync(filePath));
 });
