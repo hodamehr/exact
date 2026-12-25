@@ -390,7 +390,7 @@ function handleMessage(client: Client, raw: string) {
     clearTrickReveal(room);
     room.revealedTrickKey = "";
     room.game = null;
-    room.players = room.players.filter((player) => !player.isBot);
+    if (room.botsOnly) fillRoomBots(room);
     broadcastRoom(room);
     return;
   }
