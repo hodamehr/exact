@@ -1,7 +1,10 @@
+import { normalizeRoomCode } from "../shared/room";
+
 type TelegramWebApp = {
   ready: () => void;
   expand: () => void;
   initDataUnsafe?: {
+    start_param?: string;
     user?: {
       first_name?: string;
       last_name?: string;
@@ -25,4 +28,10 @@ export function setupTelegram(): string | null {
   if (!user) return null;
   const name = [user.first_name, user.last_name].filter(Boolean).join(" ").trim();
   return name || user.username || null;
+}
+
+export function telegramStartRoom(): string {
+  const fromApp = normalizeRoomCode(window.Telegram?.WebApp?.initDataUnsafe?.start_param);
+  if (fromApp) return fromApp;
+  return normalizeRoomCode(new URLSearchParams(location.search).get("tgWebAppStartParam"));
 }

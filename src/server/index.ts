@@ -13,9 +13,18 @@ import {
   type Suit,
 } from "../shared/types";
 import { findByName, findByToken, registerPlayer } from "./store";
+import { loadEnvFile } from "./env";
+import {
+  handleTelegramUpdate,
+  isTelegramWebhook,
+  startTelegramBot,
+  telegramConfig,
+  verifyTelegramWebhook,
+} from "./telegram";
 
-const PORT = Number(process.env.PORT ?? 3001);
 const ROOT = fileURLToPath(new URL("../..", import.meta.url));
+loadEnvFile(ROOT);
+const PORT = Number(process.env.PORT ?? 3001);
 const DIST = join(ROOT, "dist");
 
 type Client = {
@@ -383,10 +392,50 @@ const MIME: Record<string, string> = {
   ".json": "application/json",
 };
 
-const server = createServer((req, res) => {
-  if (req.url === "/api/health") {
+function readBody(req: { on: (event: string, listener: (...args: any[]) => void) => void }): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const chunks: Buffer[] = [];
+    req.on("data", (chunk: Buffer) => chunks.push(chunk));
+    req.on("end", () => resolve(Buffer.concat(chunks).toString("utf8")));
+    req.on("error", reject);
+  });
+}
+
+const server = createServer(async (req, res) => {
+  const path = (req.url ?? "/").split("?")[0];
+
+  if (path === "/api/health") {
     res.writeHead(200, { "content-type": "application/json" });
     res.end(JSON.stringify({ ok: true }));
+    return;
+  }
+
+  if (path === "/api/config") {
+    res.writeHead(200, { "content-type": "application/json" });
+    res.end(JSON.stringify(telegramConfig()));
+    return;
+  }
+
+  if (isTelegramWebhook(path)) {
+    if (req.method !== "POST") {
+      res.writeHead(405);
+      res.end();
+      return;
+    }
+    if (!verifyTelegramWebhook(req.headers["x-telegram-bot-api-secret-token"])) {
+      res.writeHead(401);
+      res.end();
+      return;
+    }
+    try {
+      const update = JSON.parse(await readBody(req)) as Parameters<typeof handleTelegramUpdate>[0];
+      await handleTelegramUpdate(update);
+      res.writeHead(200);
+      res.end("ok");
+    } catch {
+      res.writeHead(400);
+      res.end();
+    }
     return;
   }
 
@@ -396,8 +445,8 @@ const server = createServer((req, res) => {
     return;
   }
 
-  const urlPath = req.url === "/" ? "/index.html" : (req.url ?? "/index.html");
-  const filePath = join(DIST, urlPath.replace(/\?.*$/, ""));
+  const urlPath = path === "/" ? "/index.html" : path;
+  const filePath = join(DIST, urlPath);
   const isFile = filePath.startsWith(DIST) && existsSync(filePath) && statSync(filePath).isFile();
   if (!isFile) {
     const index = join(DIST, "index.html");
@@ -431,4 +480,5 @@ wss.on("connection", (socket) => {
 
 server.listen(PORT, "0.0.0.0", () => {
   console.log(`Exact server http://0.0.0.0:${PORT}`);
+  void startTelegramBot();
 });

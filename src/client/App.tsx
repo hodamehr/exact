@@ -3,7 +3,8 @@ import { cardId, SUIT_LABEL, SUIT_SYMBOL } from "../shared/cards";
 import { ALLOWED_PLAYER_COUNTS, PLAYER_TABLE, SUITS, type PlayerView } from "../shared/types";
 import { CardFace } from "./CardFace";
 import { fa } from "./fa";
-import { setupTelegram } from "./telegram";
+import { normalizeRoomCode } from "../shared/room";
+import { setupTelegram, telegramStartRoom } from "./telegram";
 
 type ServerMessage =
   | { type: "welcome"; id: string }
@@ -19,13 +20,10 @@ function wsUrl(): string {
   return `${protocol}://${location.host}/ws`;
 }
 
-function normalizeRoom(value: string | null | undefined): string {
-  const code = value?.trim().toUpperCase() ?? "";
-  return /^[A-Z0-9]{4}$/.test(code) ? code : "";
-}
-
 function roomFromUrl(): string {
-  const query = normalizeRoom(new URLSearchParams(location.search).get("room"));
+  const start = telegramStartRoom();
+  if (start) return start;
+  const query = normalizeRoomCode(new URLSearchParams(location.search).get("room"));
   if (query) return query;
   const path = location.pathname.match(/\/join\/([A-Za-z0-9]{4})\/?$/i);
   if (path) return path[1].toUpperCase();
@@ -34,13 +32,19 @@ function roomFromUrl(): string {
   return hashRoom ? hashRoom[1].toUpperCase() : "";
 }
 
-function inviteLink(code: string): string {
+function inviteLink(code: string, telegramBot: string, telegramApp: string): string {
+  if (telegramBot) {
+    const app = telegramApp ? `/${telegramApp}` : "";
+    return `https://t.me/${telegramBot}${app}?startapp=${code}`;
+  }
   return `${location.origin}/join/${code}`;
 }
 
 export function App() {
   const telegramName = useMemo(() => setupTelegram(), []);
   const [name, setName] = useState(telegramName ?? "");
+  const [telegramBot, setTelegramBot] = useState("ExactPlayBot");
+  const [telegramApp, setTelegramApp] = useState("play");
   const [playerName, setPlayerName] = useState("");
   const [connected, setConnected] = useState(false);
   const [view, setView] = useState<PlayerView | null>(null);
@@ -62,6 +66,16 @@ export function App() {
     | null
   >(null);
   nameRef.current = name;
+
+  useEffect(() => {
+    void fetch("/api/config")
+      .then((response) => response.json())
+      .then((config: { telegramBot?: string | null; telegramApp?: string | null }) => {
+        setTelegramBot(config.telegramBot || "ExactPlayBot");
+        setTelegramApp(config.telegramApp || "play");
+      })
+      .catch(() => undefined);
+  }, []);
 
   useEffect(() => {
     const socket = new WebSocket(wsUrl());
@@ -122,7 +136,7 @@ export function App() {
 
   async function copyInvite() {
     if (!view?.roomCode) return;
-    const link = inviteLink(view.roomCode);
+    const link = inviteLink(view.roomCode, telegramBot, telegramApp);
     try {
       await navigator.clipboard.writeText(link);
       setCopied(true);
@@ -291,7 +305,7 @@ export function App() {
           </p>
           <p className="hint">این لینک را برای دوستانتان بفرستید تا به همین میز بیایند.</p>
           <div className="invite">
-            <input className="invite-link" readOnly value={inviteLink(view.roomCode)} />
+            <input className="invite-link" readOnly value={inviteLink(view.roomCode, telegramBot, telegramApp)} />
             <button type="button" onClick={() => void copyInvite()}>
               {copied ? "کپی شد" : "کپی لینک میز"}
             </button>

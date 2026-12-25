@@ -7,7 +7,7 @@
     "dev": "concurrently -n server,client -c cyan,magenta \"npm run dev:server\" \"npm run dev:client\"",
     "dev:server": "tsx watch src/server/index.ts",
     "dev:client": "vite",
-    "test": "tsx --test src/shared/engine.test.ts",
+    "test": "tsx --test src/shared/engine.test.ts src/server/telegram.test.ts",
     "simulate": "tsx src/shared/simulate.ts",
     "playthrough": "tsx src/server/playthrough.ts",
     "build": "vite build",
