@@ -343,6 +343,24 @@ button.home-choice-secondary {
   border-radius: 12px;
 }
 
+.settings-tabs {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+
+.settings-tabs button {
+  min-height: 40px;
+  background: #f5f1e8;
+  color: #1d4a3c;
+  border: 1px solid #d6b15e;
+}
+
+.settings-tabs button.active {
+  background: #1d4a3c;
+  color: #f5f1e8;
+}
+
 button.danger {
   background: #8d2f2f;
   color: #fff4f4;
@@ -1058,6 +1076,13 @@ input.invite-link {
 .table-shell .play-panel h2 {
   margin: 0 0 8px;
   font-size: 22px;
+}
+
+.bid-trump {
+  margin: 0 0 8px;
+  color: #d6b15e;
+  font-size: 16px;
+  font-weight: 700;
 }
 
 .bid-forbidden {

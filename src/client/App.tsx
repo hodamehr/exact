@@ -73,6 +73,7 @@ export function App() {
   const seenPlayersRef = useRef<string[]>([]);
   const [homeStep, setHomeStep] = useState<"menu" | "create" | "join">("menu");
   const [showSettings, setShowSettings] = useState(false);
+  const [settingsTab, setSettingsTab] = useState<"personal" | "table">("personal");
   const [showRules, setShowRules] = useState(false);
   const [lobbyPanel, setLobbyPanel] = useState<"members" | null>(null);
   const [settingsCount, setSettingsCount] = useState(4);
@@ -659,8 +660,28 @@ export function App() {
             </button>
           </div>
           <div className="settings-body">
-          <h2>تنظیمات من</h2>
-          <p className="hint">این‌ها فقط صفحه خودتان را عوض می‌کند.</p>
+          {view.you === view.hostId ? (
+            <div className="settings-tabs">
+              <button
+                type="button"
+                className={settingsTab === "table" ? "active" : ""}
+                onClick={() => setSettingsTab("table")}
+              >
+                تنظیمات میز
+              </button>
+              <button
+                type="button"
+                className={settingsTab === "personal" ? "active" : ""}
+                onClick={() => setSettingsTab("personal")}
+              >
+                تنظیمات شخصی
+              </button>
+            </div>
+          ) : (
+            <h2>تنظیمات</h2>
+          )}
+          {(view.you !== view.hostId || settingsTab === "personal") && (
+            <>
           {telegramUsername ? <p className="hint">@{telegramUsername}</p> : null}
           <label>
             نام نمایشی
@@ -717,11 +738,11 @@ export function App() {
             />
             تأیید قبل از بازی کارت
           </label>
+            </>
+          )}
 
-          {view.you === view.hostId && (
+          {view.you === view.hostId && settingsTab === "table" && (
             <>
-          <h2>تنظیمات میز</h2>
-          <p className="hint">این بخش فقط برای سازنده میز است.</p>
           <label>
             تعداد بازیکن
             <select
@@ -1001,6 +1022,11 @@ export function App() {
 
           {view.phase === "bidding" && view.you === view.currentPlayerId && (
             <section className="panel play-panel">
+              {view.trump && (
+                <p className="bid-trump">
+                  حکم: {SUIT_SYMBOL[view.trump]} {SUIT_LABEL[view.trump]}
+                </p>
+              )}
               <h2>چند دست می‌گیرید؟</h2>
               {view.forbiddenBid !== null && <p className="bid-forbidden">عدد ممنوع: {fa(view.forbiddenBid)}</p>}
               <div className="bid-grid">
@@ -1020,6 +1046,11 @@ export function App() {
 
           {view.phase === "bidding" && view.you !== view.currentPlayerId && current && (
             <section className="panel play-panel">
+              {view.trump && (
+                <p className="bid-trump">
+                  حکم: {SUIT_SYMBOL[view.trump]} {SUIT_LABEL[view.trump]}
+                </p>
+              )}
               <h2>نوبت اعلام {current.name}</h2>
             </section>
           )}
