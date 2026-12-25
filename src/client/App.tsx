@@ -72,7 +72,6 @@ export function App() {
   const [showSettings, setShowSettings] = useState(false);
   const [showRules, setShowRules] = useState(false);
   const [lobbyPanel, setLobbyPanel] = useState<"members" | null>(null);
-  const chatInputRef = useRef<HTMLInputElement | null>(null);
   const [settingsCount, setSettingsCount] = useState(4);
   const [settingsRounds, setSettingsRounds] = useState(1);
   const [prefs, setPrefs] = useState<PersonalPrefs>(loadPrefs);
@@ -741,11 +740,11 @@ export function App() {
           )}
           <div className="lobby-actions">
             {view.you === view.hostId && (
-              <button type="button" className="lobby-action" aria-label="پر کردن با ربات" onClick={() => send({ type: "fillBots" })}>
+              <button type="button" className="lobby-action" aria-label="بازی با ربات" onClick={() => send({ type: "fillBots" })}>
                 <span className="lobby-action-icon">
                   <Icon name="bot" />
                 </span>
-                ربات
+                بازی با ربات
               </button>
             )}
             <button
@@ -757,16 +756,6 @@ export function App() {
                 <Icon name="users" />
               </span>
               اعضای میز
-            </button>
-            <button
-              type="button"
-              className="lobby-action"
-              onClick={() => chatInputRef.current?.focus()}
-            >
-              <span className="lobby-action-icon">
-                <Icon name="chat" />
-              </span>
-              چت
             </button>
           </div>
           {lobbyPanel === "members" && (
@@ -1019,7 +1008,6 @@ export function App() {
           }}
         >
           <input
-            ref={chatInputRef}
             value={chatText}
             onChange={(event) => setChatText(event.target.value)}
             maxLength={200}
