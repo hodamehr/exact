@@ -51,6 +51,33 @@ p {
   opacity: 0.8;
 }
 
+.home-head,
+.rules-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+}
+
+.home-head h1,
+.rules-head h2 {
+  margin-bottom: 0;
+}
+
+.rules h3 {
+  margin: 14px 0 6px;
+  font-size: 1rem;
+}
+
+.rules ul {
+  margin: 0;
+  padding: 0 18px 0 0;
+}
+
+.rules li + li {
+  margin-top: 4px;
+}
+
 .divider {
   margin: 18px 0 10px;
   text-align: center;

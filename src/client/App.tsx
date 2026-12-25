@@ -6,6 +6,7 @@ import { fa } from "./fa";
 import { normalizeRoomCode } from "../shared/room";
 import { setupTelegram, shareTelegramLink, telegramStartRoom } from "./telegram";
 import { loadPrefs, playTurnSound, savePrefs, vibrateTurn, type PersonalPrefs } from "./prefs";
+import { Rules } from "./Rules";
 
 type ServerMessage =
   | { type: "welcome"; id: string }
@@ -55,6 +56,7 @@ export function App() {
   const [copied, setCopied] = useState(false);
   const [showCreate, setShowCreate] = useState(false);
   const [showSettings, setShowSettings] = useState(false);
+  const [showRules, setShowRules] = useState(false);
   const [settingsCount, setSettingsCount] = useState(4);
   const [settingsRounds, setSettingsRounds] = useState(1);
   const [prefs, setPrefs] = useState<PersonalPrefs>(loadPrefs);
@@ -127,6 +129,7 @@ export function App() {
         if (message.type === "left" || message.type === "closed") {
           setView(null);
           setShowSettings(false);
+          setShowRules(false);
           history.replaceState(null, "", "/");
           if (message.type === "closed") setError(message.error);
         }
@@ -299,7 +302,16 @@ export function App() {
     return (
       <main className="shell">
         <section className="panel">
-          <h1>اگزکت</h1>
+          <div className="home-head">
+            <h1>اگزکت</h1>
+            <button
+              type="button"
+              className="text-button"
+              onClick={() => setShowRules((open) => !open)}
+            >
+              {showRules ? "بستن قوانین" : "قوانین"}
+            </button>
+          </div>
           <p className="motto">دقیق بگو، دقیق بگیر</p>
           {invitedRoom && !showCreate ? (
             <p>برای پیوستن به میز {invitedRoom} نام خود را بنویسید.</p>
@@ -368,6 +380,7 @@ export function App() {
           )}
           {error && <p className="error">{error}</p>}
         </section>
+        {showRules && <Rules onClose={() => setShowRules(false)} />}
       </main>
     );
   }
@@ -395,13 +408,32 @@ export function App() {
           <span>
             نوبت پخش {fa(view.dealNumber)} از {fa(view.totalDeals)}
           </span>
-          <button type="button" className="text-button" onClick={() => setShowSettings((open) => !open)}>
+          <button
+            type="button"
+            className="text-button"
+            onClick={() => {
+              setShowRules((open) => !open);
+              setShowSettings(false);
+            }}
+          >
+            قوانین
+          </button>
+          <button
+            type="button"
+            className="text-button"
+            onClick={() => {
+              setShowSettings((open) => !open);
+              setShowRules(false);
+            }}
+          >
             تنظیمات
           </button>
         </div>
       </header>
 
       {error && <p className="error banner">{error}</p>}
+
+      {showRules && <Rules onClose={() => setShowRules(false)} />}
 
       {showSettings && (
         <section className="panel settings">
