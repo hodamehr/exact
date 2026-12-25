@@ -552,7 +552,7 @@ export function App() {
             <button
               type="button"
               className="lobby-tool"
-              aria-label="تنظیمات"
+              aria-label={showSettings ? "بستن تنظیمات" : "تنظیمات"}
               onClick={() => {
                 setShowSettings((open) => !open);
                 setShowRules(false);
@@ -602,8 +602,8 @@ export function App() {
           <button
             type="button"
             className="table-tool"
-            aria-label="تنظیمات"
-            title="تنظیمات"
+            aria-label={showSettings ? "بستن تنظیمات" : "تنظیمات"}
+            title={showSettings ? "بستن تنظیمات" : "تنظیمات"}
             onClick={() => {
               setShowSettings((open) => !open);
               setShowRules(false);
@@ -621,7 +621,17 @@ export function App() {
 
       {showSettings && (
         <section className="panel settings">
-          <p className="settings-credit">Design by HVMehr</p>
+          <div className="settings-head">
+            <p className="settings-credit">Design by HVMehr</p>
+            <button
+              type="button"
+              className="settings-close"
+              aria-label="بستن تنظیمات"
+              onClick={() => setShowSettings(false)}
+            >
+              بستن
+            </button>
+          </div>
           <div className="settings-body">
           <h2>تنظیمات من</h2>
           <p className="hint">این‌ها فقط صفحه خودتان را عوض می‌کند.</p>
