@@ -548,18 +548,16 @@ export function App() {
           </div>
         </header>
       ) : (
-      <header className="topbar">
-        <div>
-          <strong>اگزکت</strong>
-          <span>{view.roomCode}</span>
-        </div>
-        <div className="topbar-actions">
-          <span>
+      <header className="table-top">
+        <img className="table-logo" src="/logo.png" alt="EXACT" />
+        <div className="table-tools">
+          <span className="table-count">
+            <Icon name="users" />
             {fa(view.dealNumber)}/{fa(view.totalDeals)}
           </span>
           <button
             type="button"
-            className="icon-btn icon-only"
+            className="table-tool"
             aria-label="قوانین"
             title="قوانین"
             onClick={() => {
@@ -571,7 +569,7 @@ export function App() {
           </button>
           <button
             type="button"
-            className="icon-btn icon-only"
+            className="table-tool"
             aria-label="تنظیمات"
             title="تنظیمات"
             onClick={() => {
@@ -776,18 +774,25 @@ export function App() {
 
       {view.phase !== "lobby" && (
         <>
-          <section className="status">
+          <section className="table-status">
             <div>
-              نوبت پخش {fa(view.dealNumber)}: حاکم {rulerName}
+              <span className="table-status-icon">{view.trump ? SUIT_SYMBOL[view.trump] : "♠"}</span>
+              <small>نوبت پخش</small>
+              <b>{view.trump ? SUIT_LABEL[view.trump] : "—"}</b>
             </div>
-            <div>حکم: {view.trump ? `${SUIT_SYMBOL[view.trump]} ${SUIT_LABEL[view.trump]}` : "—"}</div>
-            {view.removedTwoSuits.length > 0 && (
-              <div>۲های حذفی: {view.removedTwoSuits.map((suit) => SUIT_LABEL[suit]).join("، ")}</div>
-            )}
-            {current && view.phase !== "dealEnd" && view.phase !== "gameOver" && (
-              <div>نوبت: {current.name}</div>
-            )}
+            <div>
+              <Icon name="clock" />
+              <b>حاکم {rulerName}</b>
+            </div>
+            <div>
+              <Icon name="crown" />
+              <small>نوبت</small>
+              <b>{current?.name ?? "—"}</b>
+            </div>
           </section>
+          {view.removedTwoSuits.length > 0 && (
+            <p className="table-note">۲های حذفی: {view.removedTwoSuits.map((suit) => SUIT_LABEL[suit]).join("، ")}</p>
+          )}
 
           {(view.phase === "dealEnd" || view.phase === "gameOver") && view.lastDealScores && (
             <section className="panel">
@@ -843,9 +848,6 @@ export function App() {
 
           {view.phase !== "dealEnd" && view.phase !== "gameOver" && (
             <section className="players" aria-label="وضع بازیکن‌ها">
-              {(view.phase === "playing" || view.phase === "bidding") && (
-                <span className="players-key">گرفته/اعلام</span>
-              )}
               {view.players.map((player) => {
                 const classes = [
                   "seat",
@@ -856,6 +858,7 @@ export function App() {
                   .join(" ");
                 return (
                   <span key={player.id} className={classes}>
+                    {player.id === view.you ? <Icon name="crown" /> : null}
                     <b>{player.name}</b>
                     {player.bid !== null && (
                       <span>
@@ -868,7 +871,7 @@ export function App() {
             </section>
           )}
 
-          {view.phase !== "dealEnd" && view.phase !== "gameOver" && (
+          {view.phase === "playing" && (
           <section className="trick">
             {trickReveal && lastTrickWinnerName && (
               <p className="trick-result">
@@ -882,11 +885,9 @@ export function App() {
                   : `دست مال ${lastTrickWinnerName} بود`}
               </p>
             )}
-            {view.phase === "playing" && !trickReveal && !waitingLead && (
-              <p className="hint">
-                {ledSuit
-                  ? `خال زمینه: ${SUIT_SYMBOL[ledSuit]} ${SUIT_LABEL[ledSuit]}`
-                  : "شروع دست با هر کارتی آزاد است"}
+            {view.phase === "playing" && !trickReveal && !waitingLead && ledSuit && (
+              <p className="table-note">
+                خال زمینه: {SUIT_SYMBOL[ledSuit]} {SUIT_LABEL[ledSuit]}
               </p>
             )}
             {shownPlays.map((play) => (
@@ -899,9 +900,8 @@ export function App() {
           )}
 
           {view.phase === "trump" && view.you === view.rulerId && (
-            <section className="panel">
+            <section className="panel play-panel">
               <h2>حکم را انتخاب کنید</h2>
-              <p className="hint">شما حاکم نوبت پخش {fa(view.dealNumber)} هستید. هر چهار خال قابل انتخاب است.</p>
               <div className="suit-row">
                 {SUITS.map((suit) => (
                   <button key={suit} type="button" className="suit-btn" onClick={() => send({ type: "trump", suit })}>
@@ -914,16 +914,15 @@ export function App() {
           )}
 
           {view.phase === "trump" && view.you !== view.rulerId && (
-            <section className="panel">
-              <h2>حاکم این نوبت پخش {rulerName} است</h2>
-              <p className="hint">فقط حاکم حکم را انتخاب می‌کند. بعد نوبت اعلام می‌رسد.</p>
+            <section className="panel play-panel">
+              <h2>حاکم {rulerName} است</h2>
             </section>
           )}
 
           {view.phase === "bidding" && view.you === view.currentPlayerId && (
-            <section className="panel">
+            <section className="panel play-panel">
               <h2>چند دست می‌گیرید؟</h2>
-              {view.forbiddenBid !== null && <p>عدد ممنوع: {fa(view.forbiddenBid)}</p>}
+              {view.forbiddenBid !== null && <p className="bid-forbidden">عدد ممنوع: {fa(view.forbiddenBid)}</p>}
               <div className="bid-grid">
                 {Array.from({ length: view.cardsEach + 1 }, (_, value) => (
                   <button
@@ -940,26 +939,21 @@ export function App() {
           )}
 
           {view.phase === "bidding" && view.you !== view.currentPlayerId && current && (
-            <section className="panel">
+            <section className="panel play-panel">
               <h2>نوبت اعلام {current.name}</h2>
-              <p className="hint">بعد از اعلام همه، بازی دست‌ها شروع می‌شود.</p>
             </section>
           )}
 
           {view.phase === "playing" && view.you === view.currentPlayerId && (
-            <p className="hint">
+            <p className="table-note">
               {prefs.confirmPlay && selectedCard
                 ? "برای بازی، دوباره روی همان کارت بزنید."
                 : mustFollow && ledSuit
-                  ? `باید ${SUIT_LABEL[ledSuit]} بازی کنید، چون این خال را دارید.`
+                  ? `باید ${SUIT_LABEL[ledSuit]} بازی کنید.`
                   : ledSuit
                     ? `${SUIT_LABEL[ledSuit]} ندارید؛ هر کارتی می‌توانید بازی کنید.`
                     : "هر کارتی از دستتان می‌توانید بازی کنید."}
             </p>
-          )}
-
-          {view.phase === "playing" && view.you !== view.currentPlayerId && current && (
-            <p className="hint">نوبت بازی {current.name} است.</p>
           )}
 
           {view.phase !== "dealEnd" && view.phase !== "gameOver" && (
@@ -980,9 +974,6 @@ export function App() {
               );
             })}
           </section>
-          )}
-          {you && view.phase !== "dealEnd" && view.phase !== "gameOver" && (
-            <p className="you-line">دست شما · {fa(you.cardsLeft)} برگ</p>
           )}
         </>
       )}
