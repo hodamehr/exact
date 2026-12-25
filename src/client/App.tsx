@@ -4,13 +4,14 @@ import { ALLOWED_PLAYER_COUNTS, PLAYER_TABLE, SUITS, type PlayerView } from "../
 import { CardFace } from "./CardFace";
 import { fa } from "./fa";
 import { normalizeRoomCode } from "../shared/room";
-import { setupTelegram, telegramStartRoom } from "./telegram";
+import { setupTelegram, shareTelegramLink, telegramStartRoom } from "./telegram";
 
 type ServerMessage =
   | { type: "welcome"; id: string }
   | { type: "registered"; id: string; name: string; token: string }
   | { type: "state"; view: PlayerView }
   | { type: "left" }
+  | { type: "closed"; error: string }
   | { type: "error"; error: string };
 
 const TOKEN_KEY = "exact.token";
@@ -52,6 +53,9 @@ export function App() {
   const [joinCode, setJoinCode] = useState(roomFromUrl);
   const [copied, setCopied] = useState(false);
   const [showCreate, setShowCreate] = useState(false);
+  const [showSettings, setShowSettings] = useState(false);
+  const [settingsCount, setSettingsCount] = useState(4);
+  const [settingsRounds, setSettingsRounds] = useState(1);
   const invitedRoom = roomFromUrl();
   const autoJoinRef = useRef(false);
   const [playerCount, setPlayerCount] = useState(4);
@@ -78,44 +82,70 @@ export function App() {
   }, []);
 
   useEffect(() => {
-    const socket = new WebSocket(wsUrl());
-    socketRef.current = socket;
-    socket.onopen = () => {
-      setConnected(true);
-      const token = localStorage.getItem(TOKEN_KEY);
-      if (token) socket.send(JSON.stringify({ type: "resume", token, room: roomFromUrl() }));
+    let stopped = false;
+    let retryTimer = 0;
+    let socket: WebSocket | null = null;
+
+    const connect = () => {
+      socket = new WebSocket(wsUrl());
+      socketRef.current = socket;
+      socket.onopen = () => {
+        setConnected(true);
+        const token = localStorage.getItem(TOKEN_KEY);
+        if (token) socket?.send(JSON.stringify({ type: "resume", token, room: roomFromUrl() }));
+      };
+      socket.onclose = () => {
+        setConnected(false);
+        if (!stopped) retryTimer = window.setTimeout(connect, 1200);
+      };
+      socket.onerror = () => socket?.close();
+      socket.onmessage = (event) => {
+        const message = JSON.parse(String(event.data)) as ServerMessage;
+        if (message.type === "registered") {
+          localStorage.setItem(TOKEN_KEY, message.token);
+          setPlayerName(message.name);
+          setName(message.name);
+          const pending = pendingRef.current;
+          pendingRef.current = null;
+          if (pending?.type === "create") {
+            socket?.send(JSON.stringify({ type: "create", playerCount: pending.playerCount, rounds: pending.rounds }));
+          }
+          if (pending?.type === "join") {
+            socket?.send(JSON.stringify({ type: "join", code: pending.code }));
+          }
+        }
+        if (message.type === "state") {
+          setView(message.view);
+          setSettingsCount(message.view.playerCount);
+          setSettingsRounds(message.view.rounds);
+        }
+        if (message.type === "left" || message.type === "closed") {
+          setView(null);
+          setShowSettings(false);
+          history.replaceState(null, "", "/");
+          if (message.type === "closed") setError(message.error);
+        }
+        if (message.type === "error") {
+          if (pendingRef.current && message.error === "این نام قبلاً ثبت شده است") {
+            socket?.send(JSON.stringify({ type: "login", name: nameRef.current }));
+            return;
+          }
+          pendingRef.current = null;
+          setError(message.error);
+          if (message.error === "میز پیدا نشد") {
+            setView(null);
+            history.replaceState(null, "", "/");
+          }
+        }
+      };
     };
-    socket.onclose = () => setConnected(false);
-    socket.onmessage = (event) => {
-      const message = JSON.parse(String(event.data)) as ServerMessage;
-      if (message.type === "registered") {
-        localStorage.setItem(TOKEN_KEY, message.token);
-        setPlayerName(message.name);
-        setName(message.name);
-        const pending = pendingRef.current;
-        pendingRef.current = null;
-        if (pending?.type === "create") {
-          socket.send(JSON.stringify({ type: "create", playerCount: pending.playerCount, rounds: pending.rounds }));
-        }
-        if (pending?.type === "join") {
-          socket.send(JSON.stringify({ type: "join", code: pending.code }));
-        }
-      }
-      if (message.type === "state") setView(message.view);
-      if (message.type === "left") {
-        setView(null);
-        history.replaceState(null, "", "/");
-      }
-      if (message.type === "error") {
-        if (pendingRef.current && message.error === "این نام قبلاً ثبت شده است") {
-          socket.send(JSON.stringify({ type: "login", name: nameRef.current }));
-          return;
-        }
-        pendingRef.current = null;
-        setError(message.error);
-      }
+
+    connect();
+    return () => {
+      stopped = true;
+      window.clearTimeout(retryTimer);
+      socket?.close();
     };
-    return () => socket.close();
   }, []);
 
   useEffect(() => {
@@ -144,6 +174,22 @@ export function App() {
     } catch {
       setError("کپی لینک انجام نشد؛ لینک را دستی بردارید");
     }
+  }
+
+  function shareInvite() {
+    if (!view?.roomCode) return;
+    const link = inviteLink(view.roomCode, telegramBot, telegramApp);
+    const text = `بیا اگزکت بازی کنیم. کد میز: ${view.roomCode}`;
+    if (shareTelegramLink(link, text)) return;
+    if (navigator.share) {
+      void navigator.share({ title: "اگزکت", text, url: link }).catch(() => undefined);
+      return;
+    }
+    void copyInvite();
+  }
+
+  function saveSettings() {
+    send({ type: "updateSettings", playerCount: settingsCount, rounds: settingsRounds });
   }
 
   function send(payload: unknown) {
@@ -183,7 +229,12 @@ export function App() {
   }
 
   if (!connected) {
-    return <main className="shell center">در حال اتصال…</main>;
+    return (
+      <main className="shell center">
+        <p>در حال اتصال…</p>
+        <p className="hint">اگر ماند، مینی‌اپ را ببندید و دوباره باز کنید.</p>
+      </main>
+    );
   }
 
   if (!view) {
@@ -282,12 +333,72 @@ export function App() {
           <strong>اگزکت</strong>
           <span>{view.roomCode}</span>
         </div>
-        <div>
-          نوبت پخش {fa(view.dealNumber)} از {fa(view.totalDeals)}
+        <div className="topbar-actions">
+          <span>
+            نوبت پخش {fa(view.dealNumber)} از {fa(view.totalDeals)}
+          </span>
+          {view.you === view.hostId && (
+            <button type="button" className="text-button" onClick={() => setShowSettings((open) => !open)}>
+              تنظیمات
+            </button>
+          )}
         </div>
       </header>
 
       {error && <p className="error banner">{error}</p>}
+
+      {showSettings && view.you === view.hostId && (
+        <section className="panel settings">
+          <h2>تنظیمات میز</h2>
+          <p className="hint">این بخش فقط برای سازنده میز است. بعداً می‌توان تنظیمات بیشتری هم اینجا گذاشت.</p>
+          <label>
+            تعداد بازیکن
+            <select
+              value={settingsCount}
+              disabled={view.phase !== "lobby"}
+              onChange={(event) => setSettingsCount(Number(event.target.value))}
+            >
+              {ALLOWED_PLAYER_COUNTS.map((count) => (
+                <option key={count} value={count}>
+                  {fa(count)} نفره · {fa(PLAYER_TABLE[count].cardsEach)} برگ
+                </option>
+              ))}
+            </select>
+          </label>
+          <label>
+            تعداد دور
+            <select
+              value={settingsRounds}
+              disabled={view.phase !== "lobby"}
+              onChange={(event) => setSettingsRounds(Number(event.target.value))}
+            >
+              {[1, 2, 3, 4].map((count) => (
+                <option key={count} value={count}>
+                  {fa(count)} دور
+                </option>
+              ))}
+            </select>
+          </label>
+          {view.phase === "lobby" ? (
+            <button type="button" onClick={saveSettings}>
+              ذخیره تنظیمات
+            </button>
+          ) : (
+            <p className="hint">برای کم یا زیاد کردن بازیکن‌ها، اول بازی را به صفحه انتظار برگردانید.</p>
+          )}
+          <div className="stack">
+            {view.phase !== "lobby" && (
+              <button type="button" onClick={() => send({ type: "resetGame" })}>
+                بازی را ریست کن
+              </button>
+            )}
+            <button type="button" className="danger" onClick={() => send({ type: "closeTable" })}>
+              بستن کامل بازی
+            </button>
+          </div>
+          <p className="credit">design by HVMehr</p>
+        </section>
+      )}
 
       {view.phase === "lobby" && (
         <section className="panel">
@@ -303,12 +414,17 @@ export function App() {
           <p>
             {fa(view.players.length)} از {fa(view.playerCount)} نفر
           </p>
-          <p className="hint">این لینک را برای دوستانتان بفرستید تا به همین میز بیایند.</p>
+          <p className="hint">لینک را بفرستید تا دوستانتان بدون بستن بازی به همین میز بیایند.</p>
           <div className="invite">
             <input className="invite-link" readOnly value={inviteLink(view.roomCode, telegramBot, telegramApp)} />
-            <button type="button" onClick={() => void copyInvite()}>
-              {copied ? "کپی شد" : "کپی لینک میز"}
-            </button>
+            <div className="row">
+              <button type="button" onClick={shareInvite}>
+                ارسال در تلگرام
+              </button>
+              <button type="button" onClick={() => void copyInvite()}>
+                {copied ? "کپی شد" : "کپی لینک میز"}
+              </button>
+            </div>
           </div>
           {view.you === view.hostId && (
             <div className="row">
@@ -444,6 +560,11 @@ export function App() {
               {view.phase === "dealEnd" && view.you === view.hostId && (
                 <button type="button" onClick={() => send({ type: "nextDeal" })}>
                   نوبت پخش بعد
+                </button>
+              )}
+              {view.phase === "gameOver" && view.you === view.hostId && (
+                <button type="button" onClick={() => send({ type: "resetGame" })}>
+                  بازی جدید با همین میز
                 </button>
               )}
             </section>

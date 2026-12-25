@@ -132,6 +132,22 @@ button.text-button {
   opacity: 0.85;
 }
 
+.topbar-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.settings {
+  display: grid;
+  gap: 10px;
+}
+
+button.danger {
+  background: #8d2f2f;
+  color: #fff4f4;
+}
+
 .seat-list,
 .chat-log {
   padding: 0;
@@ -305,4 +321,13 @@ input.invite-link {
   direction: ltr;
   text-align: left;
   font-size: 13px;
+}
+
+.credit {
+  margin: 4px 0 0;
+  text-align: center;
+  opacity: 0.55;
+  font-size: 12px;
+  letter-spacing: 0.04em;
+  direction: ltr;
 }

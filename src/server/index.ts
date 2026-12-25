@@ -123,6 +123,21 @@ function attachRegistered(client: Client, player: { id: string; name: string; to
   });
 }
 
+function roomClients(room: Room): Client[] {
+  return [...clients.values()].filter(
+    (client) => client.roomCode === room.code || room.players.some((player) => player.id === client.id),
+  );
+}
+
+function closeRoom(room: Room, message: string) {
+  if (room.botTimer) clearTimeout(room.botTimer);
+  for (const client of roomClients(room)) {
+    client.roomCode = null;
+    send(client.socket, { type: "closed", error: message });
+  }
+  rooms.delete(room.code);
+}
+
 function leaveRoom(client: Client, dropSeat: boolean) {
   const room = findRoomByPlayer(client.id) ?? getRoom(client);
   client.roomCode = null;
@@ -222,6 +237,84 @@ function handleMessage(client: Client, raw: string) {
     if (!requireRegistered(client)) return;
     leaveRoom(client, true);
     send(client.socket, { type: "left" });
+    return;
+  }
+
+  if (type === "updateSettings") {
+    if (!requireRegistered(client)) return;
+    const room = getRoom(client);
+    if (!room) {
+      send(client.socket, { type: "error", error: "اول وارد میز شوید" });
+      return;
+    }
+    if (client.id !== room.hostId) {
+      send(client.socket, { type: "error", error: "فقط سازنده میز می‌تواند تنظیمات را عوض کند" });
+      return;
+    }
+    if (room.game) {
+      send(client.socket, { type: "error", error: "برای تغییر تنظیمات اول بازی را به انتظار برگردانید" });
+      return;
+    }
+    const playerCount = Number(message.playerCount ?? room.playerCount);
+    const rounds = Number(message.rounds ?? room.rounds);
+    if (!ALLOWED_PLAYER_COUNTS.includes(playerCount)) {
+      send(client.socket, { type: "error", error: "تعداد بازیکن پشتیبانی نمی‌شود" });
+      return;
+    }
+    if (!Number.isInteger(rounds) || rounds < 1 || rounds > 8) {
+      send(client.socket, { type: "error", error: "تعداد دور نامعتبر است" });
+      return;
+    }
+    const humans = room.players.filter((player) => !player.isBot);
+    if (humans.length > playerCount) {
+      send(client.socket, { type: "error", error: "تعداد بازیکن از افراد حاضر کمتر است" });
+      return;
+    }
+    room.playerCount = playerCount;
+    room.rounds = rounds;
+    if (room.players.length > playerCount) {
+      room.players = [
+        ...humans,
+        ...room.players.filter((player) => player.isBot),
+      ].slice(0, playerCount);
+    }
+    broadcastRoom(room);
+    return;
+  }
+
+  if (type === "resetGame") {
+    if (!requireRegistered(client)) return;
+    const room = getRoom(client);
+    if (!room) {
+      send(client.socket, { type: "error", error: "اول وارد میز شوید" });
+      return;
+    }
+    if (client.id !== room.hostId) {
+      send(client.socket, { type: "error", error: "فقط سازنده میز می‌تواند بازی را ریست کند" });
+      return;
+    }
+    if (room.botTimer) {
+      clearTimeout(room.botTimer);
+      room.botTimer = null;
+    }
+    room.game = null;
+    room.players = room.players.filter((player) => !player.isBot);
+    broadcastRoom(room);
+    return;
+  }
+
+  if (type === "closeTable") {
+    if (!requireRegistered(client)) return;
+    const room = getRoom(client);
+    if (!room) {
+      send(client.socket, { type: "error", error: "اول وارد میز شوید" });
+      return;
+    }
+    if (client.id !== room.hostId) {
+      send(client.socket, { type: "error", error: "فقط سازنده میز می‌تواند بازی را ببندد" });
+      return;
+    }
+    closeRoom(room, "میزبان این میز را بست");
     return;
   }
 

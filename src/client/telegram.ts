@@ -3,6 +3,7 @@ import { normalizeRoomCode } from "../shared/room";
 type TelegramWebApp = {
   ready: () => void;
   expand: () => void;
+  openTelegramLink?: (url: string) => void;
   initDataUnsafe?: {
     start_param?: string;
     user?: {
@@ -34,4 +35,14 @@ export function telegramStartRoom(): string {
   const fromApp = normalizeRoomCode(window.Telegram?.WebApp?.initDataUnsafe?.start_param);
   if (fromApp) return fromApp;
   return normalizeRoomCode(new URLSearchParams(location.search).get("tgWebAppStartParam"));
+}
+
+export function shareTelegramLink(link: string, text: string): boolean {
+  const shareUrl = `https://t.me/share/url?url=${encodeURIComponent(link)}&text=${encodeURIComponent(text)}`;
+  const app = window.Telegram?.WebApp;
+  if (app?.openTelegramLink) {
+    app.openTelegramLink(shareUrl);
+    return true;
+  }
+  return false;
 }
