@@ -597,6 +597,26 @@ export function App() {
   );
   const shownPlays = trickReveal ? (view.lastTrick?.plays ?? []) : view.currentTrick;
   const showDealScores = (view.phase === "dealEnd" || view.phase === "gameOver") && !view.revealingTrick;
+  const trickMessage =
+    trickReveal && lastTrickWinnerName
+      ? view.lastTrick?.winnerId === view.you
+        ? "دست مال شما بود"
+        : `دست مال ${lastTrickWinnerName} بود`
+      : waitingLead && lastTrickWinnerName
+        ? view.you === view.currentPlayerId
+          ? "دست مال شما بود. برگ اول را بیندازید"
+          : `دست مال ${lastTrickWinnerName} بود`
+        : "";
+  const playHint =
+    view.phase === "playing" && view.you === view.currentPlayerId && !trickReveal && !waitingLead
+      ? prefs.confirmPlay && selectedCard
+        ? "برای بازی، دوباره روی همان کارت بزنید."
+        : mustFollow && ledSuit
+          ? `باید ${SUIT_LABEL[ledSuit]} بازی کنید.`
+          : ledSuit
+            ? `${SUIT_LABEL[ledSuit]} ندارید؛ هر کارتی می‌توانید بازی کنید.`
+            : "هر کارتی از دستتان می‌توانید بازی کنید."
+      : "";
 
   return (
     <main
@@ -724,6 +744,11 @@ export function App() {
           ) : (
             <h2>تنظیمات</h2>
           )}
+          {view.you === view.hostId && (
+            <button type="button" className="danger" onClick={() => send({ type: "closeTable" })}>
+              بستن کامل بازی
+            </button>
+          )}
           {(view.you !== view.hostId || settingsTab === "personal") && (
             <>
           {telegramUsername ? <p className="hint">@{telegramUsername}</p> : null}
@@ -832,16 +857,11 @@ export function App() {
           ) : (
             <p className="hint">برای کم یا زیاد کردن بازیکن‌ها، اول بازی را به صفحه انتظار برگردانید.</p>
           )}
-          <div className="stack">
-            {view.phase !== "lobby" && (
-              <button type="button" onClick={() => send({ type: "resetGame" })}>
-                بازی را ریست کن
-              </button>
-            )}
-            <button type="button" className="danger" onClick={() => send({ type: "closeTable" })}>
-              بستن کامل بازی
+          {view.phase !== "lobby" && (
+            <button type="button" onClick={() => send({ type: "resetGame" })}>
+              بازی را ریست کن
             </button>
-          </div>
+          )}
             </>
           )}
           </div>
@@ -1028,23 +1048,6 @@ export function App() {
 
           {(view.phase === "playing" || view.revealingTrick) && (
           <section className="trick">
-            {trickReveal && lastTrickWinnerName && (
-              <p className="trick-result">
-                {view.lastTrick?.winnerId === view.you ? "دست مال شما بود" : `دست مال ${lastTrickWinnerName} بود`}
-              </p>
-            )}
-            {waitingLead && lastTrickWinnerName && (
-              <p className="trick-result">
-                {view.you === view.currentPlayerId
-                  ? "دست مال شما بود. برگ اول را بیندازید"
-                  : `دست مال ${lastTrickWinnerName} بود`}
-              </p>
-            )}
-            {view.phase === "playing" && !trickReveal && !waitingLead && ledSuit && (
-              <p className="table-note">
-                خال زمینه: {SUIT_SYMBOL[ledSuit]} {SUIT_LABEL[ledSuit]}
-              </p>
-            )}
             {shownPlays.map((play) => (
               <div key={`${play.playerId}-${cardId(play.card)}`} className="played">
                 <small>{view.players.find((player) => player.id === play.playerId)?.name}</small>
@@ -1052,6 +1055,20 @@ export function App() {
               </div>
             ))}
           </section>
+          )}
+
+          {(view.phase === "playing" || view.revealingTrick) && (ledSuit || trickMessage || playHint) && (
+            <p className="table-note play-note">
+              {ledSuit ? (
+                <span
+                  className={`led-suit ${isRed(ledSuit) ? "red" : "black"}`}
+                  aria-label={SUIT_LABEL[ledSuit]}
+                >
+                  {SUIT_SYMBOL[ledSuit]}
+                </span>
+              ) : null}
+              {trickMessage || playHint ? <span>{trickMessage || playHint}</span> : null}
+            </p>
           )}
 
           {view.phase === "trump" && view.you === view.rulerId && (
@@ -1107,18 +1124,6 @@ export function App() {
               )}
               <h2>نوبت اعلام {current.name}</h2>
             </section>
-          )}
-
-          {view.phase === "playing" && view.you === view.currentPlayerId && (
-            <p className="table-note">
-              {prefs.confirmPlay && selectedCard
-                ? "برای بازی، دوباره روی همان کارت بزنید."
-                : mustFollow && ledSuit
-                  ? `باید ${SUIT_LABEL[ledSuit]} بازی کنید.`
-                  : ledSuit
-                    ? `${SUIT_LABEL[ledSuit]} ندارید؛ هر کارتی می‌توانید بازی کنید.`
-                    : "هر کارتی از دستتان می‌توانید بازی کنید."}
-            </p>
           )}
 
           {(view.phase === "playing" || view.phase === "trump" || view.phase === "bidding") && (

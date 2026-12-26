@@ -17,6 +17,11 @@ body {
   margin: 0;
 }
 
+body:has(.table-shell) {
+  height: 100dvh;
+  overflow: hidden;
+}
+
 button,
 input,
 select {
@@ -932,20 +937,26 @@ input.invite-link {
 .table-shell {
   background: #f5f1e8;
   color: #24352e;
-  min-height: 100vh;
-  padding: 12px 6px 18px;
+  height: 100dvh;
+  max-height: 100dvh;
+  min-height: 100dvh;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  padding: 6px 6px 8px;
 }
 
 .table-top {
   display: flex;
   justify-content: space-between;
   align-items: center;
-  gap: 10px;
-  margin-bottom: 10px;
+  gap: 8px;
+  margin-bottom: 6px;
+  flex: 0 0 auto;
 }
 
 .table-logo {
-  width: 86px;
+  width: 64px;
   height: auto;
   display: block;
 }
@@ -953,19 +964,24 @@ input.invite-link {
 .table-tools {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: 6px;
 }
 
 .table-tool {
-  width: 42px;
-  height: 42px;
+  width: 32px;
+  height: 32px;
   padding: 0;
-  border-radius: 12px;
+  border-radius: 10px;
   background: #1d4a3c;
   color: #f5f1e8;
-  border: 2px solid #d6b15e;
+  border: 1px solid #d6b15e;
   display: grid;
   place-items: center;
+}
+
+.table-tool .icon {
+  width: 16px;
+  height: 16px;
 }
 
 .table-count {
@@ -973,31 +989,37 @@ input.invite-link {
   align-items: center;
   gap: 4px;
   color: #1d4a3c;
-  font-size: 13px;
+  font-size: 12px;
   font-weight: 700;
 }
 
 .table-status {
-  display: grid;
-  grid-template-columns: 1fr 1fr 1fr;
-  gap: 0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
   background: #fbf8f1;
   border: 1px solid #d6b15e;
-  border-radius: 16px;
-  padding: 8px 6px;
-  margin-bottom: 10px;
+  border-radius: 12px;
+  padding: 4px 8px;
+  margin-bottom: 6px;
+  flex: 0 0 auto;
+  min-height: 32px;
 }
 
 .table-status > div {
-  display: grid;
-  justify-items: center;
-  gap: 1px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
   text-align: center;
-  padding: 0 4px;
+  padding: 0 2px;
+  min-width: 0;
 }
 
 .table-status > div + div {
   border-right: 1px solid rgba(214, 177, 94, 0.7);
+  padding-right: 8px;
 }
 
 .table-status small {
@@ -1007,22 +1029,25 @@ input.invite-link {
 
 .table-status b {
   color: #1d4a3c;
-  font-size: 13px;
+  font-size: 12px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .table-status .icon,
 .table-status-icon {
   color: #1d4a3c;
-  font-size: 16px;
+  font-size: 14px;
   line-height: 1;
 }
 
 .table-status .trump-mark {
-  align-content: center;
+  flex: 0 0 auto;
 }
 
 .table-status .trump-icon {
-  font-size: 42px;
+  font-size: 20px;
   line-height: 1;
 }
 
@@ -1046,15 +1071,38 @@ input.invite-link {
 }
 
 .table-status .icon {
-  width: 16px;
-  height: 16px;
+  width: 14px;
+  height: 14px;
 }
 
 .table-note {
-  margin: 0 0 8px;
+  margin: 0 0 6px;
   text-align: center;
   color: #3d5248;
   font-size: 12px;
+}
+
+.play-note {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  flex: 0 0 auto;
+  min-height: 22px;
+}
+
+.led-suit {
+  font-size: 18px;
+  line-height: 1;
+  font-weight: 700;
+}
+
+.led-suit.red {
+  color: #c1121f;
+}
+
+.led-suit.black {
+  color: #161616;
 }
 
 .table-shell .players {
@@ -1066,8 +1114,9 @@ input.invite-link {
   overflow-x: auto;
   background: #e7e0d2;
   border-radius: 999px;
-  padding: 3px;
-  margin-bottom: 10px;
+  padding: 2px;
+  margin-bottom: 6px;
+  flex: 0 0 auto;
 }
 
 .table-shell .seat {
@@ -1075,7 +1124,7 @@ input.invite-link {
   justify-content: center;
   align-items: center;
   gap: 4px;
-  padding: 6px 8px;
+  padding: 4px 6px;
   color: #3d5248;
   border-left: 1px solid rgba(29, 74, 60, 0.12);
 }
@@ -1123,20 +1172,23 @@ input.invite-link {
   background: #1d4a3c;
   color: #f5f1e8;
   border: 2px solid #d6b15e;
-  border-radius: 28px;
+  border-radius: 18px;
   text-align: center;
-  padding: 16px 12px 14px;
+  padding: 10px 10px 8px;
+  margin-bottom: 6px;
+  flex: 1 1 auto;
+  min-height: 0;
 }
 
 .table-shell .play-panel h2 {
-  margin: 0 0 8px;
-  font-size: 22px;
+  margin: 0 0 6px;
+  font-size: 18px;
 }
 
 .bid-trump {
-  margin: 0 0 8px;
+  margin: 0 0 4px;
   color: #d6b15e;
-  font-size: 16px;
+  font-size: 14px;
   font-weight: 700;
 }
 
@@ -1149,7 +1201,7 @@ input.invite-link {
 .table-shell .bid-grid {
   display: grid;
   grid-template-columns: repeat(8, minmax(0, 1fr));
-  gap: 8px;
+  gap: 6px;
 }
 
 .table-shell .bid-grid button,
@@ -1157,7 +1209,7 @@ input.invite-link {
   background: #f5f1e8;
   color: #1d4a3c;
   border-radius: 10px;
-  min-height: 40px;
+  min-height: 34px;
   padding: 0;
   font-weight: 700;
 }
@@ -1172,14 +1224,30 @@ input.invite-link {
   padding: 0;
   justify-content: center;
   direction: ltr;
+  flex: 0 0 auto;
+}
+
+.table-shell.hand-row .hand .card {
+  width: 52px;
+  height: 73px;
+}
+
+.table-shell.hand-row.cards-small .hand .card {
+  width: 44px;
+  height: 62px;
+}
+
+.table-shell.hand-row.cards-large .hand .card {
+  width: 58px;
+  height: 81px;
 }
 
 .table-shell.hand-fan .hand {
-  --card-w: 76px;
-  --card-h: 106px;
+  --card-h: min(98px, 15.5dvh);
+  --card-w: calc(var(--card-h) * 5 / 7);
   --hand-n: 1;
   --fan-visible: min(
-    38px,
+    34px,
     calc((100% - var(--card-w) - 6px) / max(var(--hand-n) - 1, 1))
   );
   display: flex;
@@ -1187,26 +1255,27 @@ input.invite-link {
   justify-content: center;
   align-items: flex-end;
   gap: 0;
-  padding: 22px 12px 12px;
+  padding: 16px 10px 8px;
   margin-bottom: 4px;
   overflow: visible;
-  min-height: calc(var(--card-h) + 40px);
+  min-height: calc(var(--card-h) + 28px);
+  flex: 0 0 auto;
 }
 
 .table-shell.hand-fan.cards-small .hand {
-  --card-w: 64px;
-  --card-h: 90px;
+  --card-h: min(82px, 13dvh);
+  --card-w: calc(var(--card-h) * 5 / 7);
   --fan-visible: min(
-    32px,
+    28px,
     calc((100% - var(--card-w) - 6px) / max(var(--hand-n) - 1, 1))
   );
 }
 
 .table-shell.hand-fan.cards-large .hand {
-  --card-w: 88px;
-  --card-h: 123px;
+  --card-h: min(112px, 17dvh);
+  --card-w: calc(var(--card-h) * 5 / 7);
   --fan-visible: min(
-    44px,
+    38px,
     calc((100% - var(--card-w) - 6px) / max(var(--hand-n) - 1, 1))
   );
 }
@@ -1269,11 +1338,22 @@ input.invite-link {
   background: #1d4a3c;
   color: #f5f1e8;
   border: 2px solid #d6b15e;
-  border-radius: 20px;
-  padding: 12px;
-  min-height: 148px;
+  border-radius: 16px;
+  padding: 8px;
+  min-height: 0;
+  flex: 1 1 auto;
   justify-content: center;
-  align-items: flex-end;
+  align-items: center;
+  align-content: center;
+  gap: 6px;
+  margin-bottom: 6px;
+  overflow: hidden;
+}
+
+.table-shell .trick .card {
+  width: 56px;
+  height: 78px;
+  border-radius: 4px;
 }
 
 .table-shell .trick .played small,
@@ -1291,8 +1371,8 @@ input.invite-link {
 .table-shell .trick .played small {
   display: block;
   text-align: center;
-  margin-bottom: 4px;
-  font-size: 12px;
+  margin-bottom: 2px;
+  font-size: 10px;
 }
 
 .table-shell .hint,
@@ -1306,6 +1386,29 @@ input.invite-link {
   font-weight: 700;
 }
 
+.table-shell .settings,
+.table-shell .rules {
+  position: fixed;
+  top: 44px;
+  right: 8px;
+  left: 8px;
+  z-index: 30;
+  max-height: min(72dvh, 640px);
+  overflow: auto;
+  margin: 0;
+}
+
+.table-shell .settings {
+  overflow: hidden;
+}
+
+.table-shell .panel:not(.settings):not(.play-panel):not(.rules) {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow: auto;
+  margin-bottom: 6px;
+}
+
 .table-shell .settings input,
 .table-shell .settings select {
   background: #fff;
@@ -1313,8 +1416,19 @@ input.invite-link {
   border: 1px solid #d6b15e;
 }
 
+.table-shell .chat {
+  flex: 0 0 auto;
+  margin-top: auto;
+  margin-bottom: 0;
+  padding: 8px;
+}
+
+.table-shell .chat-log {
+  max-height: 72px;
+}
+
 .table-shell .chat-compose input {
-  height: 44px;
+  height: 38px;
   border-radius: 12px;
   background: #fbf8f1;
   color: #1d4a3c;
@@ -1322,8 +1436,8 @@ input.invite-link {
 }
 
 .table-shell .chat-compose button {
-  width: 44px;
-  height: 44px;
+  width: 38px;
+  height: 38px;
   padding: 0;
   border-radius: 12px;
   background: #d6b15e;
