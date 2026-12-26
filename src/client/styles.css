@@ -1439,6 +1439,22 @@ input.invite-link {
   line-height: 1.2;
 }
 
+.table-shell .trick-removed span {
+  position: relative;
+  opacity: 0.55;
+}
+
+.table-shell .trick-removed span::after {
+  content: "";
+  position: absolute;
+  left: -1px;
+  right: -1px;
+  top: 50%;
+  height: 2px;
+  background: #8d2f2f;
+  transform: rotate(-18deg);
+}
+
 .table-shell .trick-removed .red {
   color: #c1121f;
 }

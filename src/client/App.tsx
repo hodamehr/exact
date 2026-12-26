@@ -1020,7 +1020,7 @@ export function App() {
             {view.removedTwoSuits.length > 0 && (
               <p
                 className="trick-removed"
-                aria-label={`۲های حذفی ${view.removedTwoSuits.map((suit) => SUIT_LABEL[suit]).join("، ")}`}
+                aria-label={`در دست کسی نیست: ${view.removedTwoSuits.map((suit) => `۲ ${SUIT_LABEL[suit]}`).join("، ")}`}
               >
                 {view.removedTwoSuits.map((suit) => (
                   <span key={suit} className={isRed(suit) ? "red" : "black"}>
