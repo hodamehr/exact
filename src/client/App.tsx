@@ -95,7 +95,8 @@ export function App() {
   const [rounds, setRounds] = useState(1);
   const [playWithBots, setPlayWithBots] = useState(false);
   const [chatText, setChatText] = useState("");
-  const [chatFull, setChatFull] = useState(false);
+  const [chatOpen, setChatOpen] = useState(false);
+  const [seenChatCount, setSeenChatCount] = useState(0);
   const socketRef = useRef<WebSocket | null>(null);
   const chatLogRef = useRef<HTMLDivElement | null>(null);
   const handCountRef = useRef<number | null>(null);
@@ -254,19 +255,17 @@ export function App() {
   useEffect(() => {
     const log = chatLogRef.current;
     if (log) log.scrollTop = log.scrollHeight;
-  }, [view?.chat.length, chatFull]);
+  }, [view?.chat.length, chatOpen]);
 
   useEffect(() => {
-    if (!chatFull) return;
-    const previous = document.body.style.overflow;
-    document.body.style.overflow = "hidden";
-    return () => {
-      document.body.style.overflow = previous;
-    };
-  }, [chatFull]);
+    if (chatOpen) setSeenChatCount(view?.chat.length ?? 0);
+  }, [chatOpen, view?.chat.length]);
 
   useEffect(() => {
-    if (!view) setChatFull(false);
+    if (!view) {
+      setChatOpen(false);
+      setSeenChatCount(0);
+    }
   }, [view]);
 
   useEffect(() => {
@@ -597,7 +596,7 @@ export function App() {
       className={
         view.phase === "lobby"
           ? "shell lobby-shell"
-          : `shell table-shell cards-${prefs.cardSize} hand-${prefs.handLayout}`
+          : `shell table-shell cards-${prefs.cardSize} hand-${prefs.handLayout} players-${view.playerCount}`
       }
     >
       {view.phase === "lobby" ? (
@@ -932,10 +931,6 @@ export function App() {
               <b>{current?.name ?? "—"}</b>
             </div>
           </section>
-          {view.removedTwoSuits.length > 0 && (
-            <p className="table-note">۲های حذفی: {view.removedTwoSuits.map((suit) => SUIT_LABEL[suit]).join("، ")}</p>
-          )}
-
           {showDealScores && view.lastDealScores && (
             <section className="panel">
               <h2>{view.phase === "gameOver" ? "پایان بازی" : "امتیاز این نوبت پخش"}</h2>
@@ -1022,6 +1017,18 @@ export function App() {
 
           {(view.phase === "playing" || view.revealingTrick) && (
           <section className="trick">
+            {view.removedTwoSuits.length > 0 && (
+              <p
+                className="trick-removed"
+                aria-label={`۲های حذفی ${view.removedTwoSuits.map((suit) => SUIT_LABEL[suit]).join("، ")}`}
+              >
+                {view.removedTwoSuits.map((suit) => (
+                  <span key={suit} className={isRed(suit) ? "red" : "black"}>
+                    ۲{SUIT_SYMBOL[suit]}
+                  </span>
+                ))}
+              </p>
+            )}
             {ledSuit && !trickReveal && !waitingLead ? (
               <span
                 className={`led-suit ${isRed(ledSuit) ? "red" : "black"}`}
@@ -1139,29 +1146,31 @@ export function App() {
         </>
       )}
 
-      <section className={chatFull ? "chat chat-full" : "chat"}>
-        {(view.chat.length > 0 || chatFull) && (
-          <div className="chat-bar">
-            <button
-              type="button"
-              className="chat-expand"
-              aria-label={chatFull ? "بستن تمام‌صفحه" : "چت تمام‌صفحه"}
-              title={chatFull ? "بستن تمام‌صفحه" : "چت تمام‌صفحه"}
-              onClick={() => setChatFull((open) => !open)}
-            >
-              <Icon name={chatFull ? "close" : "expand"} />
-            </button>
-          </div>
-        )}
-        {(view.chat.length > 0 || chatFull) && (
-          <div className="chat-log" ref={chatLogRef}>
-            {view.chat.map((message) => (
-              <p key={message.id}>
-                <strong>{message.name}: </strong>
-                {message.text}
-              </p>
-            ))}
-            <div ref={chatEndRef} />
+      <section className={chatOpen ? "chat chat-open" : "chat"}>
+        {chatOpen && (
+          <div className="chat-popup">
+            <div className="chat-bar">
+              <b>چت</b>
+              <button
+                type="button"
+                className="chat-expand"
+                aria-label="کوچک کردن چت"
+                title="کوچک کردن چت"
+                onClick={() => setChatOpen(false)}
+              >
+                <Icon name="close" />
+              </button>
+            </div>
+            <div className="chat-log" ref={chatLogRef}>
+              {view.chat.length === 0 ? <p className="chat-empty">هنوز پیامی نیست</p> : null}
+              {view.chat.map((message) => (
+                <p key={message.id}>
+                  <strong>{message.name}: </strong>
+                  {message.text}
+                </p>
+              ))}
+              <div ref={chatEndRef} />
+            </div>
           </div>
         )}
         <form
@@ -1170,8 +1179,21 @@ export function App() {
             event.preventDefault();
             send({ type: "chat", text: chatText });
             setChatText("");
+            setChatOpen(true);
           }}
         >
+          <button
+            type="button"
+            className="chat-expand"
+            aria-label={chatOpen ? "کوچک کردن چت" : "باز کردن چت"}
+            title={chatOpen ? "کوچک کردن چت" : "باز کردن چت"}
+            onClick={() => setChatOpen((open) => !open)}
+          >
+            <Icon name={chatOpen ? "close" : "chat"} />
+            {!chatOpen && view.chat.length > seenChatCount ? (
+              <span className="chat-badge">{fa(view.chat.length - seenChatCount)}</span>
+            ) : null}
+          </button>
           <input
             value={chatText}
             onChange={(event) => setChatText(event.target.value)}

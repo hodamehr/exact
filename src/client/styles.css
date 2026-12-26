@@ -640,10 +640,18 @@ label.check input {
 
 .chat-bar {
   display: flex;
-  justify-content: flex-start;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.chat-bar b {
+  color: #1d4a3c;
+  font-size: 14px;
 }
 
 .chat-expand {
+  position: relative;
   width: 32px;
   height: 32px;
   padding: 0;
@@ -653,6 +661,35 @@ label.check input {
   border: 1px solid #d6b15e;
   display: grid;
   place-items: center;
+  flex: 0 0 auto;
+}
+
+.chat-badge {
+  position: absolute;
+  top: -5px;
+  left: -5px;
+  min-width: 16px;
+  height: 16px;
+  padding: 0 4px;
+  border-radius: 999px;
+  background: #8d2f2f;
+  color: #fff4f4;
+  font-size: 10px;
+  line-height: 16px;
+  font-weight: 700;
+}
+
+.chat-popup {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-height: 0;
+}
+
+.chat-empty {
+  margin: 0;
+  color: #54796c;
+  font-size: 13px;
 }
 
 .chat-expand .icon {
@@ -671,28 +708,34 @@ label.check input {
   margin: 0 0 6px;
 }
 
-.chat-full {
+.chat-open .chat-popup {
   position: fixed;
-  inset: 0;
-  z-index: 40;
-  margin: 0;
-  border-radius: 0;
-  padding: 16px;
-  height: 100dvh;
+  right: 8px;
+  left: 8px;
+  bottom: 52px;
+  z-index: 25;
+  max-height: min(46dvh, 340px);
+  padding: 10px;
+  background: #fbf8f1;
+  color: #24352e;
+  border: 1px solid #d6b15e;
+  border-radius: 16px;
+  box-shadow: 0 10px 24px rgba(12, 48, 40, 0.18);
 }
 
-.chat-full .chat-log {
+.chat-open .chat-log {
   flex: 1;
   height: auto;
   max-height: none;
-  min-height: 0;
+  min-height: 120px;
+  overflow: auto;
 }
 
 .chat-compose {
   display: flex;
   align-items: center;
   gap: 8px;
-  direction: ltr;
+  direction: rtl;
 }
 
 .chat-compose input {
@@ -707,6 +750,12 @@ label.check input {
   background: #fbf8f1;
   color: #1d4a3c;
   border: 1px solid #d6b15e;
+}
+
+.lobby-shell .chat-expand,
+.lobby-shell .chat-compose button[type="submit"] {
+  width: 44px;
+  height: 44px;
 }
 
 .error {
@@ -1361,6 +1410,43 @@ input.invite-link {
   border-radius: 4px;
 }
 
+.table-shell.players-10 .trick .card,
+.table-shell.players-12 .trick .card,
+.table-shell.players-13 .trick .card {
+  width: 42px;
+  height: 59px;
+}
+
+.table-shell.players-10 .trick .played small,
+.table-shell.players-12 .trick .played small,
+.table-shell.players-13 .trick .played small {
+  font-size: 9px;
+  margin-bottom: 1px;
+}
+
+.table-shell .trick-removed {
+  position: absolute;
+  top: 8px;
+  left: 10px;
+  display: flex;
+  gap: 6px;
+  margin: 0;
+  padding: 2px 6px;
+  border-radius: 999px;
+  background: #f5f1e8;
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 1.2;
+}
+
+.table-shell .trick-removed .red {
+  color: #c1121f;
+}
+
+.table-shell .trick-removed .black {
+  color: #161616;
+}
+
 .table-shell .trick .played small,
 .table-shell .trick .table-note,
 .table-shell .trick-result {
@@ -1425,26 +1511,38 @@ input.invite-link {
   flex: 0 0 auto;
   margin-top: auto;
   margin-bottom: 0;
-  padding: 8px;
+  padding: 4px;
+  gap: 4px;
 }
 
-.table-shell .chat-log {
-  max-height: 72px;
+.table-shell .chat-open .chat-popup {
+  bottom: 46px;
+}
+
+.table-shell .chat-log p {
+  margin: 0 0 2px;
+  font-size: 12px;
+}
+
+.table-shell .chat-expand,
+.table-shell .chat-compose .chat-expand {
+  width: 32px;
+  height: 32px;
 }
 
 .table-shell .chat-compose input {
-  height: 38px;
-  border-radius: 12px;
+  height: 32px;
+  border-radius: 10px;
   background: #fbf8f1;
   color: #1d4a3c;
   border: 1px solid #d6b15e;
 }
 
-.table-shell .chat-compose button {
-  width: 38px;
-  height: 38px;
+.table-shell .chat-compose button[type="submit"] {
+  width: 32px;
+  height: 32px;
   padding: 0;
-  border-radius: 12px;
+  border-radius: 10px;
   background: #d6b15e;
   color: #1d4a3c;
 }
