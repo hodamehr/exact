@@ -1082,15 +1082,6 @@ input.invite-link {
   font-size: 12px;
 }
 
-.play-note {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 6px;
-  flex: 0 0 auto;
-  min-height: 22px;
-}
-
 .led-suit {
   font-size: 18px;
   line-height: 1;
@@ -1335,6 +1326,7 @@ input.invite-link {
 }
 
 .table-shell .trick {
+  position: relative;
   background: #1d4a3c;
   color: #f5f1e8;
   border: 2px solid #d6b15e;
@@ -1348,6 +1340,19 @@ input.invite-link {
   gap: 6px;
   margin-bottom: 6px;
   overflow: hidden;
+}
+
+.table-shell .trick .led-suit {
+  position: absolute;
+  top: 8px;
+  right: 10px;
+  width: 26px;
+  height: 26px;
+  border-radius: 999px;
+  background: #f5f1e8;
+  display: grid;
+  place-items: center;
+  font-size: 16px;
 }
 
 .table-shell .trick .card {

@@ -576,17 +576,11 @@ export function App() {
   const you = view.players.find((player) => player.id === view.you);
   const current = view.players.find((player) => player.id === view.currentPlayerId);
   const ledSuit = view.currentTrick[0]?.card.suit ?? null;
-  const mustFollow = Boolean(
-    ledSuit && view.hand.some((card) => card.suit === ledSuit) && view.phase === "playing",
-  );
   const rulerName = view.players.find((player) => player.id === view.rulerId)?.name ?? "—";
   const nextRulerId =
     view.dealNumber < view.totalDeals ? view.queue[view.dealNumber % view.playerCount] : null;
   const nextRulerName = view.players.find((player) => player.id === nextRulerId)?.name ?? null;
   const hand = sortHand(view.hand, prefs.handSort === "trump" ? view.trump : null);
-  const lastTrickWinnerName = view.lastTrick
-    ? (view.players.find((player) => player.id === view.lastTrick?.winnerId)?.name ?? null)
-    : null;
   const trickReveal = Boolean(view.revealingTrick && view.lastTrick);
   const waitingLead = Boolean(
     view.phase === "playing" &&
@@ -597,26 +591,6 @@ export function App() {
   );
   const shownPlays = trickReveal ? (view.lastTrick?.plays ?? []) : view.currentTrick;
   const showDealScores = (view.phase === "dealEnd" || view.phase === "gameOver") && !view.revealingTrick;
-  const trickMessage =
-    trickReveal && lastTrickWinnerName
-      ? view.lastTrick?.winnerId === view.you
-        ? "دست مال شما بود"
-        : `دست مال ${lastTrickWinnerName} بود`
-      : waitingLead && lastTrickWinnerName
-        ? view.you === view.currentPlayerId
-          ? "دست مال شما بود. برگ اول را بیندازید"
-          : `دست مال ${lastTrickWinnerName} بود`
-        : "";
-  const playHint =
-    view.phase === "playing" && view.you === view.currentPlayerId && !trickReveal && !waitingLead
-      ? prefs.confirmPlay && selectedCard
-        ? "برای بازی، دوباره روی همان کارت بزنید."
-        : mustFollow && ledSuit
-          ? `باید ${SUIT_LABEL[ledSuit]} بازی کنید.`
-          : ledSuit
-            ? `${SUIT_LABEL[ledSuit]} ندارید؛ هر کارتی می‌توانید بازی کنید.`
-            : "هر کارتی از دستتان می‌توانید بازی کنید."
-      : "";
 
   return (
     <main
@@ -1048,6 +1022,14 @@ export function App() {
 
           {(view.phase === "playing" || view.revealingTrick) && (
           <section className="trick">
+            {ledSuit && !trickReveal && !waitingLead ? (
+              <span
+                className={`led-suit ${isRed(ledSuit) ? "red" : "black"}`}
+                aria-label={SUIT_LABEL[ledSuit]}
+              >
+                {SUIT_SYMBOL[ledSuit]}
+              </span>
+            ) : null}
             {shownPlays.map((play) => (
               <div key={`${play.playerId}-${cardId(play.card)}`} className="played">
                 <small>{view.players.find((player) => player.id === play.playerId)?.name}</small>
@@ -1055,20 +1037,6 @@ export function App() {
               </div>
             ))}
           </section>
-          )}
-
-          {(view.phase === "playing" || view.revealingTrick) && (ledSuit || trickMessage || playHint) && (
-            <p className="table-note play-note">
-              {ledSuit ? (
-                <span
-                  className={`led-suit ${isRed(ledSuit) ? "red" : "black"}`}
-                  aria-label={SUIT_LABEL[ledSuit]}
-                >
-                  {SUIT_SYMBOL[ledSuit]}
-                </span>
-              ) : null}
-              {trickMessage || playHint ? <span>{trickMessage || playHint}</span> : null}
-            </p>
           )}
 
           {view.phase === "trump" && view.you === view.rulerId && (
