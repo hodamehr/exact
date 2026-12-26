@@ -1119,6 +1119,87 @@ input.invite-link {
   direction: ltr;
 }
 
+.table-shell.hand-fan .hand {
+  --card-w: 76px;
+  --card-h: 108px;
+  --hand-n: 1;
+  --fan-visible: clamp(
+    14px,
+    calc((100% - var(--card-w) - 44px) / max(var(--hand-n) - 1, 1)),
+    34px
+  );
+  display: flex;
+  flex-wrap: nowrap;
+  justify-content: center;
+  align-items: flex-end;
+  gap: 0;
+  padding: 28px 22px 16px;
+  margin-bottom: 4px;
+  overflow: visible;
+  min-height: calc(var(--card-h) + 46px);
+}
+
+.table-shell.hand-fan.cards-small .hand {
+  --card-w: 60px;
+  --card-h: 86px;
+  --fan-visible: clamp(
+    13px,
+    calc((100% - var(--card-w) - 40px) / max(var(--hand-n) - 1, 1)),
+    28px
+  );
+}
+
+.table-shell.hand-fan.cards-large .hand {
+  --card-w: 92px;
+  --card-h: 130px;
+  --fan-visible: clamp(
+    16px,
+    calc((100% - var(--card-w) - 52px) / max(var(--hand-n) - 1, 1)),
+    40px
+  );
+}
+
+.table-shell.hand-fan .hand .card-btn {
+  position: relative;
+  flex: 0 0 auto;
+  width: var(--card-w);
+  height: var(--card-h);
+  margin: 0 0 0 calc(var(--fan-visible) - var(--card-w));
+  transform-origin: 50% 100%;
+  transform: rotate(var(--fan-rotate, 0deg));
+  z-index: calc(var(--fan-i, 0) + 1);
+  transition: transform 0.16s ease;
+}
+
+.table-shell.hand-fan .hand .card-btn:first-child {
+  margin-left: 0;
+}
+
+.table-shell.hand-fan .hand .card-btn .card {
+  box-shadow: 0 6px 14px rgba(12, 48, 40, 0.28);
+}
+
+.table-shell.hand-fan .hand .card-btn.selected {
+  z-index: 40;
+  transform: rotate(var(--fan-rotate, 0deg)) translateY(-18px);
+}
+
+.table-shell.hand-fan .hand .card-btn.selected .card {
+  transform: none;
+}
+
+@media (hover: hover) {
+  .table-shell.hand-fan .hand .card-btn:hover {
+    z-index: 30;
+    transform: rotate(var(--fan-rotate, 0deg)) translateY(-10px);
+  }
+
+  .table-shell.hand-fan .hand .card-btn.selected:hover {
+    z-index: 40;
+    transform: rotate(var(--fan-rotate, 0deg)) translateY(-18px);
+  }
+}
+
 .table-shell .trick {
   background: #1d4a3c;
   color: #f5f1e8;

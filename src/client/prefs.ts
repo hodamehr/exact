@@ -1,5 +1,6 @@
 export type CardSize = "small" | "medium" | "large";
 export type HandSort = "suit" | "trump";
+export type HandLayout = "fan" | "row";
 
 export type PersonalPrefs = {
   sound: boolean;
@@ -7,29 +8,34 @@ export type PersonalPrefs = {
   confirmPlay: boolean;
   cardSize: CardSize;
   handSort: HandSort;
+  handLayout: HandLayout;
 };
 
 const PREFS_KEY = "exact.prefs";
+const PREFS_VERSION = 2;
 
 export const DEFAULT_PREFS: PersonalPrefs = {
-  sound: false,
+  sound: true,
   vibrate: true,
   confirmPlay: false,
   cardSize: "medium",
   handSort: "suit",
+  handLayout: "fan",
 };
 
 export function loadPrefs(): PersonalPrefs {
   try {
     const raw = localStorage.getItem(PREFS_KEY);
     if (!raw) return { ...DEFAULT_PREFS };
-    const parsed = JSON.parse(raw) as Partial<PersonalPrefs>;
+    const parsed = JSON.parse(raw) as Partial<PersonalPrefs> & { prefsVersion?: number };
+    const migrated = parsed.prefsVersion !== PREFS_VERSION;
     return {
-      sound: Boolean(parsed.sound),
-      vibrate: parsed.vibrate !== false,
+      sound: migrated ? true : parsed.sound !== false,
+      vibrate: migrated ? true : parsed.vibrate !== false,
       confirmPlay: Boolean(parsed.confirmPlay),
       cardSize: parsed.cardSize === "small" || parsed.cardSize === "large" ? parsed.cardSize : "medium",
       handSort: parsed.handSort === "trump" ? "trump" : "suit",
+      handLayout: parsed.handLayout === "row" ? "row" : "fan",
     };
   } catch {
     return { ...DEFAULT_PREFS };
@@ -37,7 +43,7 @@ export function loadPrefs(): PersonalPrefs {
 }
 
 export function savePrefs(prefs: PersonalPrefs) {
-  localStorage.setItem(PREFS_KEY, JSON.stringify(prefs));
+  localStorage.setItem(PREFS_KEY, JSON.stringify({ ...prefs, prefsVersion: PREFS_VERSION }));
 }
 
 let audioContext: AudioContext | null = null;

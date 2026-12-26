@@ -1,4 +1,4 @@
-import { FormEvent, useEffect, useMemo, useRef, useState } from "react";
+import { FormEvent, useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import { cardId, sortHand, SUIT_LABEL, SUIT_SYMBOL } from "../shared/cards";
 import { ALLOWED_PLAYER_COUNTS, PLAYER_TABLE, SUITS, type Card, type PlayerView } from "../shared/types";
 import { CardFace } from "./CardFace";
@@ -45,6 +45,13 @@ function codeFromJoinInput(value: string): string {
   const fromRoom = text.match(/[?&#]room=([A-Za-z0-9]{4})/i);
   if (fromRoom) return fromRoom[1].toUpperCase();
   return normalizeRoomCode(text);
+}
+
+function fanRotate(index: number, count: number): number {
+  if (count <= 1) return 0;
+  const mid = (count - 1) / 2;
+  const maxSpread = count >= 15 ? 12 : count >= 10 ? 16 : count >= 6 ? 18 : 14;
+  return ((index - mid) / mid) * maxSpread;
 }
 
 function inviteLink(code: string, telegramBot: string, telegramApp: string): string {
@@ -561,7 +568,13 @@ export function App() {
   const shownPlays = view.currentTrick.length > 0 ? view.currentTrick : trickReveal ? (view.lastTrick?.plays ?? []) : [];
 
   return (
-    <main className={view.phase === "lobby" ? "shell lobby-shell" : `shell table-shell cards-${prefs.cardSize}`}>
+    <main
+      className={
+        view.phase === "lobby"
+          ? "shell lobby-shell"
+          : `shell table-shell cards-${prefs.cardSize} hand-${prefs.handLayout}`
+      }
+    >
       {view.phase === "lobby" ? (
         <header className="lobby-top">
           <div className="lobby-user">
@@ -709,6 +722,16 @@ export function App() {
             >
               <option value="suit">بر اساس خال</option>
               <option value="trump">اول حکم</option>
+            </select>
+          </label>
+          <label>
+            چینش دست
+            <select
+              value={prefs.handLayout}
+              onChange={(event) => updatePrefs({ handLayout: event.target.value as PersonalPrefs["handLayout"] })}
+            >
+              <option value="fan">بادبزن</option>
+              <option value="row">باز</option>
             </select>
           </label>
           <label className="check">
@@ -1068,8 +1091,8 @@ export function App() {
           )}
 
           {view.phase !== "dealEnd" && view.phase !== "gameOver" && (
-          <section className="hand">
-            {hand.map((card) => {
+          <section className="hand" style={{ "--hand-n": hand.length } as CSSProperties}>
+            {hand.map((card, index) => {
               const legal = view.legalCards.some((item) => item.suit === card.suit && item.rank === card.rank);
               const blocked = view.phase === "playing" && view.you === view.currentPlayerId && !legal;
               const selected = selectedCard === cardId(card);
@@ -1078,6 +1101,14 @@ export function App() {
                   key={cardId(card)}
                   type="button"
                   className={selected ? "card-btn selected" : "card-btn"}
+                  style={
+                    prefs.handLayout === "fan"
+                      ? ({
+                          "--fan-i": index,
+                          "--fan-rotate": `${fanRotate(index, hand.length)}deg`,
+                        } as CSSProperties)
+                      : undefined
+                  }
                   onClick={() => playCard(card)}
                 >
                   <CardFace card={card} dim={blocked} />
