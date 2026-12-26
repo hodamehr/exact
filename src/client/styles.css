@@ -1267,6 +1267,11 @@ input.invite-link {
   flex: 0 0 auto;
 }
 
+.table-shell.hand-row .hand {
+  padding: 18px 4px 4px;
+  overflow: visible;
+}
+
 .table-shell.hand-row .hand .card {
   width: 52px;
   height: 73px;
@@ -1295,10 +1300,10 @@ input.invite-link {
   justify-content: center;
   align-items: flex-end;
   gap: 0;
-  padding: 16px 10px 8px;
+  padding: 28px 10px 8px;
   margin-bottom: 4px;
   overflow: visible;
-  min-height: calc(var(--card-h) + 28px);
+  min-height: calc(var(--card-h) + 40px);
   flex: 0 0 auto;
 }
 
@@ -1353,9 +1358,19 @@ input.invite-link {
   box-shadow: -1px 0 0 rgba(0, 0, 0, 0.28), 0 8px 16px rgba(12, 48, 40, 0.3);
 }
 
+.table-shell.hand-fan .hand .card-btn.playable {
+  z-index: 20;
+  transform: rotate(var(--fan-rotate, 0deg)) translateY(-16px);
+}
+
 .table-shell.hand-fan .hand .card-btn.selected {
   z-index: 40;
   transform: rotate(var(--fan-rotate, 0deg)) translateY(-18px);
+}
+
+.table-shell.hand-fan .hand .card-btn.playable.selected {
+  z-index: 40;
+  transform: rotate(var(--fan-rotate, 0deg)) translateY(-26px);
 }
 
 .table-shell.hand-fan .hand .card-btn.selected .card {
@@ -1368,10 +1383,28 @@ input.invite-link {
     transform: rotate(var(--fan-rotate, 0deg)) translateY(-10px);
   }
 
+  .table-shell.hand-fan .hand .card-btn.playable:hover:not(:disabled) {
+    z-index: 30;
+    transform: rotate(var(--fan-rotate, 0deg)) translateY(-20px);
+  }
+
   .table-shell.hand-fan .hand .card-btn.selected:hover:not(:disabled) {
     z-index: 40;
     transform: rotate(var(--fan-rotate, 0deg)) translateY(-18px);
   }
+
+  .table-shell.hand-fan .hand .card-btn.playable.selected:hover:not(:disabled) {
+    z-index: 40;
+    transform: rotate(var(--fan-rotate, 0deg)) translateY(-26px);
+  }
+}
+
+.table-shell.hand-row .hand .card-btn.playable {
+  transform: translateY(-12px);
+}
+
+.table-shell.hand-row .hand .card-btn.playable.selected {
+  transform: translateY(-18px);
 }
 
 .table-shell .trick {

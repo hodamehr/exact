@@ -1112,6 +1112,7 @@ export function App() {
                 !playPending;
               const blocked = yourTurn && !legal;
               const frozen = !yourTurn || !legal;
+              const playable = yourTurn && legal && view.legalCards.length < hand.length;
               const selected = yourTurn && selectedCard === cardId(card);
               return (
                 <button
@@ -1122,6 +1123,7 @@ export function App() {
                     selected ? "selected" : "",
                     blocked ? "blocked" : "",
                     frozen ? "frozen" : "",
+                    playable ? "playable" : "",
                   ]
                     .filter(Boolean)
                     .join(" ")}
