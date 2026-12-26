@@ -559,13 +559,16 @@ export function App() {
   const lastTrickWinnerName = view.lastTrick
     ? (view.players.find((player) => player.id === view.lastTrick?.winnerId)?.name ?? null)
     : null;
-  const trickReveal = Boolean(
-    view.phase === "playing" && view.lastTrick && view.currentTrick.length === 0 && !view.currentPlayerId,
-  );
+  const trickReveal = Boolean(view.revealingTrick && view.lastTrick);
   const waitingLead = Boolean(
-    view.phase === "playing" && view.lastTrick && view.currentTrick.length === 0 && view.currentPlayerId,
+    view.phase === "playing" &&
+      !view.revealingTrick &&
+      view.lastTrick &&
+      view.currentTrick.length === 0 &&
+      view.currentPlayerId,
   );
-  const shownPlays = view.currentTrick.length > 0 ? view.currentTrick : trickReveal ? (view.lastTrick?.plays ?? []) : [];
+  const shownPlays = trickReveal ? (view.lastTrick?.plays ?? []) : view.currentTrick;
+  const showDealScores = (view.phase === "dealEnd" || view.phase === "gameOver") && !view.revealingTrick;
 
   return (
     <main
@@ -911,7 +914,7 @@ export function App() {
             <p className="table-note">۲های حذفی: {view.removedTwoSuits.map((suit) => SUIT_LABEL[suit]).join("، ")}</p>
           )}
 
-          {(view.phase === "dealEnd" || view.phase === "gameOver") && view.lastDealScores && (
+          {showDealScores && view.lastDealScores && (
             <section className="panel">
               <h2>{view.phase === "gameOver" ? "پایان بازی" : "امتیاز این نوبت پخش"}</h2>
               <table className="score-table">
@@ -969,7 +972,7 @@ export function App() {
             </section>
           )}
 
-          {view.phase !== "dealEnd" && view.phase !== "gameOver" && (
+          {(view.phase === "playing" || view.phase === "trump" || view.phase === "bidding" || view.revealingTrick) && (
             <section className="players" aria-label="وضع بازیکن‌ها">
               {view.players.map((player) => {
                 const classes = [
@@ -995,7 +998,7 @@ export function App() {
             </section>
           )}
 
-          {view.phase === "playing" && (
+          {(view.phase === "playing" || view.revealingTrick) && (
           <section className="trick">
             {trickReveal && lastTrickWinnerName && (
               <p className="trick-result">
@@ -1090,7 +1093,7 @@ export function App() {
             </p>
           )}
 
-          {view.phase !== "dealEnd" && view.phase !== "gameOver" && (
+          {(view.phase === "playing" || view.phase === "trump" || view.phase === "bidding") && (
           <section className="hand" style={{ "--hand-n": hand.length } as CSSProperties}>
             {hand.map((card, index) => {
               const legal = view.legalCards.some((item) => item.suit === card.suit && item.rank === card.rank);
@@ -1100,7 +1103,14 @@ export function App() {
                 <button
                   key={cardId(card)}
                   type="button"
-                  className={selected ? "card-btn selected" : "card-btn"}
+                  className={[
+                    "card-btn",
+                    selected ? "selected" : "",
+                    blocked ? "blocked" : "",
+                  ]
+                    .filter(Boolean)
+                    .join(" ")}
+                  disabled={blocked}
                   style={
                     prefs.handLayout === "fan"
                       ? ({
@@ -1111,7 +1121,7 @@ export function App() {
                   }
                   onClick={() => playCard(card)}
                 >
-                  <CardFace card={card} dim={blocked} tone={index % 2 === 1 ? "dark" : "light"} />
+                  <CardFace card={card} dim={blocked} />
                 </button>
               );
             })}

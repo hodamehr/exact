@@ -54,7 +54,7 @@ type Room = {
 };
 
 const BOT_DELAY_MS = Number(process.env.BOT_DELAY_MS ?? 850);
-const TRICK_REVEAL_MS = Number(process.env.TRICK_REVEAL_MS ?? 1800);
+const TRICK_REVEAL_MS = Number(process.env.TRICK_REVEAL_MS ?? 2500);
 
 const clients = new Map<WebSocket, Client>();
 const rooms = new Map<string, Room>();
@@ -92,6 +92,7 @@ function broadcastRoom(room: Room) {
       chat: room.chat,
       botsOnly: room.botsOnly,
     });
+    view.revealingTrick = room.revealingTrick;
     if (room.revealingTrick) {
       view.currentPlayerId = null;
       view.legalCards = [];
@@ -251,8 +252,7 @@ function scheduleBots(room: Room) {
     room.botTimer = null;
     if (!room.game) return;
     stepBot(room.game);
-    broadcastRoom(room);
-    scheduleBots(room);
+    pushState(room);
   }, BOT_DELAY_MS);
 }
 
@@ -261,7 +261,7 @@ function pushState(room: Room) {
   const key = game ? trickKey(game) : "";
   if (
     game &&
-    game.phase === "playing" &&
+    (game.phase === "playing" || game.phase === "dealEnd" || game.phase === "gameOver") &&
     game.currentTrick.length === 0 &&
     game.lastTrick &&
     key &&

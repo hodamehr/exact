@@ -269,8 +269,10 @@ button.home-choice-secondary {
   height: 14px;
 }
 
-.card-btn:disabled {
+.card-btn:disabled,
+.card-btn.blocked {
   opacity: 1;
+  cursor: default;
 }
 
 .topbar,
@@ -475,8 +477,7 @@ button.danger {
 }
 
 .card.dim {
-  opacity: 0.38;
-  filter: grayscale(0.35);
+  filter: grayscale(1);
 }
 
 .cards-small .card {
@@ -1176,6 +1177,11 @@ input.invite-link {
   transition: transform 0.16s ease;
 }
 
+.table-shell.hand-fan .hand .card-btn:disabled,
+.table-shell.hand-fan .hand .card-btn.blocked {
+  transition: none;
+}
+
 .table-shell.hand-fan .hand .card-btn:first-child {
   margin-left: 0;
 }
@@ -1194,12 +1200,12 @@ input.invite-link {
 }
 
 @media (hover: hover) {
-  .table-shell.hand-fan .hand .card-btn:hover {
+  .table-shell.hand-fan .hand .card-btn:hover:not(:disabled) {
     z-index: 30;
     transform: rotate(var(--fan-rotate, 0deg)) translateY(-10px);
   }
 
-  .table-shell.hand-fan .hand .card-btn.selected:hover {
+  .table-shell.hand-fan .hand .card-btn.selected:hover:not(:disabled) {
     z-index: 40;
     transform: rotate(var(--fan-rotate, 0deg)) translateY(-18px);
   }

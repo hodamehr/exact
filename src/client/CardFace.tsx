@@ -9,24 +9,15 @@ function cardFile(rank: Rank): string {
   return String(rank);
 }
 
-export function CardFace({
-  card,
-  dim = false,
-  tone = "light",
-}: {
-  card: Card;
-  dim?: boolean;
-  tone?: "light" | "dark";
-}) {
+export function CardFace({ card, dim = false }: { card: Card; dim?: boolean }) {
   const symbol = SUIT_SYMBOL[card.suit];
   const label = rankLabel(card.rank);
-  const suffix = tone === "dark" ? "-dark" : "";
 
   return (
-    <span className={`card ${dim ? "dim" : ""} ${tone}`} aria-label={`${label} ${symbol}`}>
+    <span className={`card ${dim ? "dim" : ""}`} aria-label={`${label} ${symbol}`}>
       <img
         className="card-image"
-        src={`/cards/v2/${cardFile(card.rank)}-${card.suit}${suffix}.webp`}
+        src={`/cards/v2/${cardFile(card.rank)}-${card.suit}.webp`}
         alt=""
         width={276}
         height={390}

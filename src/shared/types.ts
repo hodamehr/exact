@@ -91,6 +91,7 @@ export type PlayerView = {
   legalCards: Card[];
   currentTrick: TrickPlay[];
   lastTrick: { winnerId: string; plays: TrickPlay[] } | null;
+  revealingTrick: boolean;
   lastDealScores: DealScore[] | null;
   winnerIds: string[];
   chat: ChatMessage[];
