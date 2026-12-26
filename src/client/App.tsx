@@ -686,7 +686,6 @@ export function App() {
       {showSettings && (
         <section className="panel settings">
           <div className="settings-head">
-            <p className="settings-credit">Design by HVMehr</p>
             <button
               type="button"
               className="settings-close"
