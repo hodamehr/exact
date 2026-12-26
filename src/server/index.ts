@@ -1,6 +1,7 @@
 import { createServer } from "node:http";
 import { readFileSync, existsSync, statSync } from "node:fs";
 import { extname, join } from "node:path";
+import { gzipSync } from "node:zlib";
 import { fileURLToPath } from "node:url";
 import { WebSocketServer, type WebSocket } from "ws";
 import { stepBot } from "../shared/bot";
@@ -611,7 +612,48 @@ const MIME: Record<string, string> = {
   ".png": "image/png",
   ".webp": "image/webp",
   ".json": "application/json",
+  ".woff2": "font/woff2",
+  ".txt": "text/plain; charset=utf-8",
 };
+
+const GZIP_TYPES = new Set([".html", ".js", ".css", ".svg", ".json", ".txt"]);
+
+function sendFile(
+  req: { headers: { [key: string]: string | string[] | undefined } },
+  res: { writeHead: (status: number, headers: Record<string, string>) => void; end: (body: Buffer) => void },
+  filePath: string,
+  cacheControl?: string,
+) {
+  const ext = extname(filePath);
+  const headers: Record<string, string> = {
+    "content-type": MIME[ext] ?? "application/octet-stream",
+  };
+  if (cacheControl) headers["cache-control"] = cacheControl;
+  const body = readFileSync(filePath);
+  const accept = String(req.headers["accept-encoding"] ?? "");
+  if (GZIP_TYPES.has(ext) && accept.includes("gzip")) {
+    headers["content-encoding"] = "gzip";
+    headers.vary = "Accept-Encoding";
+    res.writeHead(200, headers);
+    res.end(gzipSync(body));
+    return;
+  }
+  res.writeHead(200, headers);
+  res.end(body);
+}
+
+function cacheFor(urlPath: string): string | undefined {
+  if (urlPath === "/index.html") return "no-store";
+  if (
+    urlPath.startsWith("/assets/") ||
+    urlPath.startsWith("/cards/") ||
+    urlPath.startsWith("/fonts/") ||
+    urlPath === "/logo.webp"
+  ) {
+    return "public, max-age=31536000, immutable";
+  }
+  return undefined;
+}
 
 function readBody(req: { on: (event: string, listener: (...args: any[]) => void) => void }): Promise<string> {
   return new Promise((resolve, reject) => {
@@ -670,26 +712,15 @@ const server = createServer(async (req, res) => {
   const filePath = join(DIST, urlPath);
   const isFile = filePath.startsWith(DIST) && existsSync(filePath) && statSync(filePath).isFile();
   if (!isFile) {
-    if (path.startsWith("/assets/") || path.startsWith("/cards/")) {
+    if (path.startsWith("/assets/") || path.startsWith("/cards/") || path.startsWith("/fonts/")) {
       res.writeHead(404, { "content-type": "text/plain; charset=utf-8" });
       res.end("Not found");
       return;
     }
-    const index = join(DIST, "index.html");
-    res.writeHead(200, {
-      "content-type": "text/html; charset=utf-8",
-      "cache-control": "no-store",
-    });
-    res.end(readFileSync(index));
+    sendFile(req, res, join(DIST, "index.html"), "no-store");
     return;
   }
-  const headers: Record<string, string> = {
-    "content-type": MIME[extname(filePath)] ?? "application/octet-stream",
-  };
-  if (urlPath === "/index.html") headers["cache-control"] = "no-store";
-  if (urlPath.startsWith("/cards/")) headers["cache-control"] = "public, max-age=31536000, immutable";
-  res.writeHead(200, headers);
-  res.end(readFileSync(filePath));
+  sendFile(req, res, filePath, cacheFor(urlPath));
 });
 
 const wss = new WebSocketServer({ server, path: "/ws" });

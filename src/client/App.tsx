@@ -475,7 +475,7 @@ export function App() {
           <Icon name="book" />
         </button>
         <section className="home-card">
-          <img className="home-logo" src="/logo.png" alt="EXACT" width={170} />
+          <img className="home-logo" src="/logo.webp" alt="EXACT" width={170} />
           <label>
             نام
             <input value={name} onChange={(event) => setName(event.target.value)} maxLength={24} />
@@ -645,7 +645,7 @@ export function App() {
         </header>
       ) : (
       <header className="table-top">
-        <img className="table-logo" src="/logo.png" alt="EXACT" />
+        <img className="table-logo" src="/logo.webp" alt="EXACT" />
         <div className="table-tools">
           <span className="table-count">
             <Icon name="users" />
@@ -843,7 +843,7 @@ export function App() {
 
       {view.phase === "lobby" && (
         <section className="lobby-board">
-          <img className="lobby-logo" src="/logo.png" alt="EXACT" width={170} />
+          <img className="lobby-logo" src="/logo.webp" alt="EXACT" width={170} />
           {joinNotice && <p className="join-notice">{joinNotice}</p>}
           {!view.botsOnly && (
             <div className="lobby-invite">
