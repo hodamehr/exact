@@ -1,5 +1,5 @@
 import { FormEvent, useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
-import { cardId, sortHand, SUIT_LABEL, SUIT_SYMBOL } from "../shared/cards";
+import { cardId, isRed, sortHand, SUIT_LABEL, SUIT_SYMBOL } from "../shared/cards";
 import { ALLOWED_PLAYER_COUNTS, PLAYER_TABLE, SUITS, type Card, type PlayerView } from "../shared/types";
 import { CardFace } from "./CardFace";
 import { fa } from "./fa";
@@ -923,10 +923,10 @@ export function App() {
       {view.phase !== "lobby" && (
         <>
           <section className="table-status">
-            <div>
-              <span className="table-status-icon">{view.trump ? SUIT_SYMBOL[view.trump] : "♠"}</span>
-              <small>نوبت پخش</small>
-              <b>{view.trump ? SUIT_LABEL[view.trump] : "—"}</b>
+            <div className="trump-mark" aria-label={view.trump ? `حکم ${SUIT_LABEL[view.trump]}` : "حکم"}>
+              <span className={`table-status-icon trump-icon ${view.trump && isRed(view.trump) ? "red" : "black"}`}>
+                {view.trump ? SUIT_SYMBOL[view.trump] : "—"}
+              </span>
             </div>
             <div className="ruler-mark">
               <Icon name="crown" />

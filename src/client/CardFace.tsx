@@ -1,4 +1,4 @@
-import { rankLabel, SUIT_SYMBOL } from "../shared/cards";
+import { isRed, rankLabel, SUIT_SYMBOL } from "../shared/cards";
 import type { Card, Rank } from "../shared/types";
 
 function cardFile(rank: Rank): string {
@@ -12,12 +12,13 @@ function cardFile(rank: Rank): string {
 export function CardFace({ card, dim = false }: { card: Card; dim?: boolean }) {
   const symbol = SUIT_SYMBOL[card.suit];
   const label = rankLabel(card.rank);
+  const tone = isRed(card.suit) ? "red" : "black";
 
   return (
-    <span className={`card ${dim ? "dim" : ""}`} aria-label={`${label} ${symbol}`}>
+    <span className={`card ${tone} ${dim ? "dim" : ""}`} aria-label={`${label} ${symbol}`}>
       <img
         className="card-image"
-        src={`/cards/v2/${cardFile(card.rank)}-${card.suit}.webp`}
+        src={`/cards/v3/${cardFile(card.rank)}-${card.suit}.webp`}
         alt=""
         width={276}
         height={390}

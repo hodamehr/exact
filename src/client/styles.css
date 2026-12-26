@@ -477,8 +477,16 @@ button.danger {
   color: #1b1b1b;
 }
 
-.card.dim {
-  filter: grayscale(1);
+.card.dim .card-image {
+  filter: saturate(0.42) brightness(1.14);
+}
+
+.card.dim.black .card-image {
+  filter: grayscale(1) brightness(1.22) contrast(0.72);
+}
+
+.card.dim.red .card-image {
+  filter: saturate(0.5) brightness(1.16);
 }
 
 .cards-small .card {
@@ -1007,6 +1015,23 @@ input.invite-link {
   color: #1d4a3c;
   font-size: 16px;
   line-height: 1;
+}
+
+.table-status .trump-mark {
+  align-content: center;
+}
+
+.table-status .trump-icon {
+  font-size: 42px;
+  line-height: 1;
+}
+
+.table-status .trump-icon.red {
+  color: #c1121f;
+}
+
+.table-status .trump-icon.black {
+  color: #161616;
 }
 
 .table-status .ruler-mark .icon,
