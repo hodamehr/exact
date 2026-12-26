@@ -460,7 +460,7 @@ button.danger {
 .card {
   position: relative;
   width: 76px;
-  height: 108px;
+  height: 110px;
   border-radius: 8px;
   background: transparent;
   border: 0;
@@ -491,12 +491,12 @@ button.danger {
 
 .cards-small .card {
   width: 60px;
-  height: 86px;
+  height: 87px;
 }
 
 .cards-large .card {
   width: 92px;
-  height: 130px;
+  height: 134px;
 }
 
 .card-btn.selected .card {
@@ -1176,7 +1176,7 @@ input.invite-link {
 
 .table-shell.hand-fan .hand {
   --card-w: 78px;
-  --card-h: 112px;
+  --card-h: 113px;
   --hand-n: 1;
   --fan-visible: clamp(
     16px,
@@ -1196,7 +1196,7 @@ input.invite-link {
 
 .table-shell.hand-fan.cards-small .hand {
   --card-w: 64px;
-  --card-h: 92px;
+  --card-h: 93px;
   --fan-visible: clamp(
     15px,
     calc((100% - var(--card-w) - 52px) / max(var(--hand-n) - 1, 1)),
@@ -1206,7 +1206,7 @@ input.invite-link {
 
 .table-shell.hand-fan.cards-large .hand {
   --card-w: 90px;
-  --card-h: 128px;
+  --card-h: 131px;
   --fan-visible: clamp(
     18px,
     calc((100% - var(--card-w) - 64px) / max(var(--hand-n) - 1, 1)),
