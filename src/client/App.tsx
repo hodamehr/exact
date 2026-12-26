@@ -88,6 +88,7 @@ export function App() {
   const [prefs, setPrefs] = useState<PersonalPrefs>(loadPrefs);
   const [displayName, setDisplayName] = useState("");
   const [selectedCard, setSelectedCard] = useState<string | null>(null);
+  const [playPending, setPlayPending] = useState(false);
   const invitedRoom = roomFromUrl();
   const autoJoinRef = useRef(false);
   const [playerCount, setPlayerCount] = useState(4);
@@ -97,6 +98,7 @@ export function App() {
   const [chatFull, setChatFull] = useState(false);
   const socketRef = useRef<WebSocket | null>(null);
   const chatLogRef = useRef<HTMLDivElement | null>(null);
+  const handCountRef = useRef<number | null>(null);
   const chatEndRef = useRef<HTMLDivElement | null>(null);
   const nameRef = useRef(name);
   const pendingRef = useRef<
@@ -169,9 +171,29 @@ export function App() {
           setView(message.view);
           setSettingsCount(message.view.playerCount);
           setSettingsRounds(message.view.rounds);
+          const nextHandCount = message.view.hand.length;
+          const playedAccepted =
+            handCountRef.current !== null && nextHandCount < handCountRef.current;
+          handCountRef.current = nextHandCount;
+          const trickCollected =
+            message.view.phase === "playing" &&
+            message.view.you === message.view.currentPlayerId &&
+            !message.view.revealingTrick &&
+            message.view.currentTrick.length === 0;
+          if (
+            playedAccepted ||
+            trickCollected ||
+            message.view.phase !== "playing" ||
+            message.view.you !== message.view.currentPlayerId ||
+            message.view.revealingTrick
+          ) {
+            setPlayPending(false);
+          }
         }
         if (message.type === "left" || message.type === "closed") {
           setView(null);
+          setPlayPending(false);
+          handCountRef.current = null;
           setShowSettings(false);
           setShowRules(false);
           setJoinNotice("");
@@ -211,6 +233,7 @@ export function App() {
           }
           recoverSessionRef.current = false;
           pendingRef.current = null;
+          setPlayPending(false);
           setError(message.error);
           if (message.error === "میز پیدا نشد") {
             setView(null);
@@ -356,12 +379,16 @@ export function App() {
   }
 
   function playCard(card: Card) {
-    if (!view) return;
+    if (!view || playPending) return;
     const legal = view.legalCards.some((item) => item.suit === card.suit && item.rank === card.rank);
-    const canPlay = view.phase === "playing" && view.you === view.currentPlayerId && legal;
+    const canPlay =
+      view.phase === "playing" &&
+      view.you === view.currentPlayerId &&
+      !view.revealingTrick &&
+      legal;
     if (!canPlay) {
       if (view.phase !== "playing") return;
-      if (view.you !== view.currentPlayerId) {
+      if (view.you !== view.currentPlayerId || view.revealingTrick) {
         setError("الان نوبت شما نیست");
         return;
       }
@@ -376,6 +403,7 @@ export function App() {
       return;
     }
     setSelectedCard(null);
+    setPlayPending(true);
     send({ type: "play", card });
   }
 
@@ -1097,8 +1125,14 @@ export function App() {
           <section className="hand" style={{ "--hand-n": hand.length } as CSSProperties}>
             {hand.map((card, index) => {
               const legal = view.legalCards.some((item) => item.suit === card.suit && item.rank === card.rank);
-              const blocked = view.phase === "playing" && view.you === view.currentPlayerId && !legal;
-              const selected = selectedCard === cardId(card);
+              const yourTurn =
+                view.phase === "playing" &&
+                view.you === view.currentPlayerId &&
+                !view.revealingTrick &&
+                !playPending;
+              const blocked = yourTurn && !legal;
+              const frozen = !yourTurn || !legal;
+              const selected = yourTurn && selectedCard === cardId(card);
               return (
                 <button
                   key={cardId(card)}
@@ -1107,10 +1141,12 @@ export function App() {
                     "card-btn",
                     selected ? "selected" : "",
                     blocked ? "blocked" : "",
+                    frozen ? "frozen" : "",
                   ]
                     .filter(Boolean)
                     .join(" ")}
-                  disabled={blocked}
+                  disabled={frozen}
+                  onMouseDown={(event) => event.preventDefault()}
                   style={
                     prefs.handLayout === "fan"
                       ? ({

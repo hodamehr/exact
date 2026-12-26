@@ -22,6 +22,7 @@ export function CardFace({ card, dim = false }: { card: Card; dim?: boolean }) {
         width={276}
         height={390}
         decoding="async"
+        draggable={false}
       />
     </span>
   );

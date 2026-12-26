@@ -270,7 +270,8 @@ button.home-choice-secondary {
 }
 
 .card-btn:disabled,
-.card-btn.blocked {
+.card-btn.blocked,
+.card-btn.frozen {
   opacity: 1;
   cursor: default;
 }
@@ -495,6 +496,32 @@ button.danger {
   transform: translateY(-6px);
 }
 
+.table-shell,
+.table-shell .hand,
+.table-shell .trick,
+.table-shell .card-btn,
+.table-shell .card,
+.table-shell .card-image,
+.table-shell .table-note,
+.table-shell .trick-result {
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.table-shell .card-btn .card,
+.table-shell .card-btn .card-image {
+  pointer-events: none;
+}
+
+.table-shell input,
+.table-shell textarea {
+  -webkit-user-select: text;
+  user-select: text;
+  -webkit-touch-callout: default;
+}
+
 label.check {
   display: flex;
   align-items: center;
@@ -588,6 +615,8 @@ label.check input {
   height: 100%;
   display: block;
   object-fit: cover;
+  pointer-events: none;
+  -webkit-user-drag: none;
 }
 
 .chat {
@@ -1178,8 +1207,10 @@ input.invite-link {
 }
 
 .table-shell.hand-fan .hand .card-btn:disabled,
-.table-shell.hand-fan .hand .card-btn.blocked {
+.table-shell.hand-fan .hand .card-btn.blocked,
+.table-shell.hand-fan .hand .card-btn.frozen {
   transition: none;
+  transform: rotate(var(--fan-rotate, 0deg));
 }
 
 .table-shell.hand-fan .hand .card-btn:first-child {
