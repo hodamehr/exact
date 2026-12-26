@@ -18,10 +18,10 @@ export function CardFace({ card, dim = false }: { card: Card; dim?: boolean }) {
     <span className={`card ${tone} ${dim ? "dim" : ""}`} aria-label={`${label} ${symbol}`}>
       <img
         className="card-image"
-        src={`/cards/v4/${cardFile(card.rank)}-${card.suit}.webp`}
+        src={`/cards/v5/${cardFile(card.rank)}-${card.suit}.webp`}
         alt=""
-        width={276}
-        height={401}
+        width={280}
+        height={392}
         decoding="async"
         draggable={false}
       />

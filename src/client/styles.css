@@ -460,7 +460,7 @@ button.danger {
 .card {
   position: relative;
   width: 76px;
-  height: 110px;
+  height: 106px;
   border-radius: 8px;
   background: transparent;
   border: 0;
@@ -491,12 +491,12 @@ button.danger {
 
 .cards-small .card {
   width: 60px;
-  height: 87px;
+  height: 84px;
 }
 
 .cards-large .card {
   width: 92px;
-  height: 134px;
+  height: 129px;
 }
 
 .card-btn.selected .card {
@@ -933,7 +933,7 @@ input.invite-link {
   background: #f5f1e8;
   color: #24352e;
   min-height: 100vh;
-  padding: 12px 12px 18px;
+  padding: 12px 6px 18px;
 }
 
 .table-top {
@@ -1175,48 +1175,46 @@ input.invite-link {
 }
 
 .table-shell.hand-fan .hand {
-  --card-w: 78px;
-  --card-h: 113px;
+  --card-w: 76px;
+  --card-h: 106px;
   --hand-n: 1;
-  --fan-visible: clamp(
-    16px,
-    calc((100% - var(--card-w) - 56px) / max(var(--hand-n) - 1, 1)),
-    34px
+  --fan-visible: min(
+    38px,
+    calc((100% - var(--card-w) - 6px) / max(var(--hand-n) - 1, 1))
   );
   display: flex;
   flex-wrap: nowrap;
   justify-content: center;
   align-items: flex-end;
   gap: 0;
-  padding: 28px 28px 16px;
+  padding: 22px 12px 12px;
   margin-bottom: 4px;
   overflow: visible;
-  min-height: calc(var(--card-h) + 46px);
+  min-height: calc(var(--card-h) + 40px);
 }
 
 .table-shell.hand-fan.cards-small .hand {
   --card-w: 64px;
-  --card-h: 93px;
-  --fan-visible: clamp(
-    15px,
-    calc((100% - var(--card-w) - 52px) / max(var(--hand-n) - 1, 1)),
-    28px
+  --card-h: 90px;
+  --fan-visible: min(
+    32px,
+    calc((100% - var(--card-w) - 6px) / max(var(--hand-n) - 1, 1))
   );
 }
 
 .table-shell.hand-fan.cards-large .hand {
-  --card-w: 90px;
-  --card-h: 131px;
-  --fan-visible: clamp(
-    18px,
-    calc((100% - var(--card-w) - 64px) / max(var(--hand-n) - 1, 1)),
-    40px
+  --card-w: 88px;
+  --card-h: 123px;
+  --fan-visible: min(
+    44px,
+    calc((100% - var(--card-w) - 6px) / max(var(--hand-n) - 1, 1))
   );
 }
 
 .table-shell.hand-fan .hand .card {
   width: var(--card-w);
   height: var(--card-h);
+  border-radius: 4px;
 }
 
 .table-shell.hand-fan .hand .card-btn {

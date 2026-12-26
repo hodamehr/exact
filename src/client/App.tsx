@@ -50,7 +50,7 @@ function codeFromJoinInput(value: string): string {
 function fanRotate(index: number, count: number): number {
   if (count <= 1) return 0;
   const mid = (count - 1) / 2;
-  const maxSpread = count >= 15 ? 12 : count >= 10 ? 16 : count >= 6 ? 18 : 14;
+  const maxSpread = count >= 15 ? 7 : count >= 10 ? 8 : count >= 6 ? 10 : 9;
   return ((index - mid) / mid) * maxSpread;
 }
 
