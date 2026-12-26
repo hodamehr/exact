@@ -459,8 +459,8 @@ button.danger {
   width: 76px;
   height: 108px;
   border-radius: 8px;
-  background: #fffdf8;
-  border: 1px solid #d7cbb3;
+  background: transparent;
+  border: 0;
   box-shadow: 0 4px 10px rgba(0, 0, 0, 0.25);
   display: block;
   overflow: hidden;
@@ -1120,12 +1120,12 @@ input.invite-link {
 }
 
 .table-shell.hand-fan .hand {
-  --card-w: 76px;
-  --card-h: 108px;
+  --card-w: 78px;
+  --card-h: 112px;
   --hand-n: 1;
   --fan-visible: clamp(
-    14px,
-    calc((100% - var(--card-w) - 44px) / max(var(--hand-n) - 1, 1)),
+    16px,
+    calc((100% - var(--card-w) - 56px) / max(var(--hand-n) - 1, 1)),
     34px
   );
   display: flex;
@@ -1133,30 +1133,35 @@ input.invite-link {
   justify-content: center;
   align-items: flex-end;
   gap: 0;
-  padding: 28px 22px 16px;
+  padding: 28px 28px 16px;
   margin-bottom: 4px;
   overflow: visible;
   min-height: calc(var(--card-h) + 46px);
 }
 
 .table-shell.hand-fan.cards-small .hand {
-  --card-w: 60px;
-  --card-h: 86px;
+  --card-w: 64px;
+  --card-h: 92px;
   --fan-visible: clamp(
-    13px,
-    calc((100% - var(--card-w) - 40px) / max(var(--hand-n) - 1, 1)),
+    15px,
+    calc((100% - var(--card-w) - 52px) / max(var(--hand-n) - 1, 1)),
     28px
   );
 }
 
 .table-shell.hand-fan.cards-large .hand {
-  --card-w: 92px;
-  --card-h: 130px;
+  --card-w: 90px;
+  --card-h: 128px;
   --fan-visible: clamp(
-    16px,
-    calc((100% - var(--card-w) - 52px) / max(var(--hand-n) - 1, 1)),
+    18px,
+    calc((100% - var(--card-w) - 64px) / max(var(--hand-n) - 1, 1)),
     40px
   );
+}
+
+.table-shell.hand-fan .hand .card {
+  width: var(--card-w);
+  height: var(--card-h);
 }
 
 .table-shell.hand-fan .hand .card-btn {
@@ -1176,7 +1181,7 @@ input.invite-link {
 }
 
 .table-shell.hand-fan .hand .card-btn .card {
-  box-shadow: 0 6px 14px rgba(12, 48, 40, 0.28);
+  box-shadow: -1px 0 0 rgba(0, 0, 0, 0.28), 0 8px 16px rgba(12, 48, 40, 0.3);
 }
 
 .table-shell.hand-fan .hand .card-btn.selected {

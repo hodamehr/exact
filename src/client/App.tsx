@@ -1111,7 +1111,7 @@ export function App() {
                   }
                   onClick={() => playCard(card)}
                 >
-                  <CardFace card={card} dim={blocked} />
+                  <CardFace card={card} dim={blocked} tone={index % 2 === 1 ? "dark" : "light"} />
                 </button>
               );
             })}
