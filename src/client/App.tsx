@@ -590,6 +590,18 @@ export function App() {
   );
   const shownPlays = trickReveal ? (view.lastTrick?.plays ?? []) : view.currentTrick;
   const showDealScores = (view.phase === "dealEnd" || view.phase === "gameOver") && !view.revealingTrick;
+  const turnOpen =
+    !view.revealingTrick &&
+    Boolean(view.currentPlayerId) &&
+    (view.phase === "playing" || view.phase === "bidding" || view.phase === "trump");
+  const yourTurnNow = turnOpen && view.currentPlayerId === view.you;
+  const turnNotice = !turnOpen
+    ? ""
+    : yourTurnNow
+      ? "نوبت شماست"
+      : current
+        ? `نوبت ${current.name}`
+        : "";
 
   return (
     <main
@@ -716,7 +728,7 @@ export function App() {
           ) : (
             <h2>تنظیمات</h2>
           )}
-          {view.you === view.hostId && (
+          {(view.you === view.hostId || view.phase === "gameOver") && (
             <button type="button" className="danger" onClick={() => send({ type: "closeTable" })}>
               بستن کامل بازی
             </button>
@@ -924,7 +936,7 @@ export function App() {
               <Icon name="crown" />
               <b>حاکم {rulerName}</b>
             </div>
-            <div>
+            <div className="turn-mark">
               <Icon name="clock" />
               <small>نوبت</small>
               <b>{current?.name ?? "—"}</b>
@@ -985,6 +997,11 @@ export function App() {
                   بازی جدید با همین میز
                 </button>
               )}
+              {view.phase === "gameOver" && (
+                <button type="button" className="danger" onClick={() => send({ type: "closeTable" })}>
+                  بستن کامل بازی
+                </button>
+              )}
             </section>
           )}
 
@@ -993,9 +1010,8 @@ export function App() {
               {view.players.map((player) => {
                 const classes = [
                   "seat",
-                  player.id === view.you ? "you" : "",
                   player.id === view.rulerId ? "ruler" : "",
-                  player.id === view.currentPlayerId ? "active" : "",
+                  player.id === view.currentPlayerId && turnOpen ? "active" : "",
                 ]
                   .filter(Boolean)
                   .join(" ");
@@ -1099,6 +1115,12 @@ export function App() {
               <h2>نوبت اعلام {current.name}</h2>
             </section>
           )}
+
+          {turnNotice ? (
+            <p className="turn-notice" role="status">
+              {turnNotice}
+            </p>
+          ) : null}
 
           {(view.phase === "playing" || view.phase === "trump" || view.phase === "bidding") && (
           <section className="hand" style={{ "--hand-n": hand.length } as CSSProperties}>

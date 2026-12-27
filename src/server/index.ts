@@ -430,11 +430,12 @@ function handleMessage(client: Client, raw: string) {
       send(client.socket, { type: "error", error: "اول وارد میز شوید" });
       return;
     }
-    if (client.id !== room.hostId) {
+    const gameOver = room.game?.phase === "gameOver";
+    if (client.id !== room.hostId && !gameOver) {
       send(client.socket, { type: "error", error: "فقط سازنده میز می‌تواند بازی را ببندد" });
       return;
     }
-    closeRoom(room, "میزبان این میز را بست");
+    closeRoom(room, gameOver ? "بازی بسته شد" : "میزبان این میز را بست");
     return;
   }
 

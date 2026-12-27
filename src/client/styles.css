@@ -1120,14 +1120,21 @@ input.invite-link {
   stroke: #b8923e;
 }
 
-.table-shell .seat.you.ruler .icon {
-  fill: #1d4a3c;
-  stroke: #1d4a3c;
-}
-
 .table-status .icon {
   width: 14px;
   height: 14px;
+}
+
+.turn-notice {
+  margin: 2px 0 0;
+  padding: 0;
+  background: transparent;
+  color: #c1121f;
+  text-align: center;
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 1.2;
+  flex: 0 0 auto;
 }
 
 .table-note {
@@ -1184,17 +1191,6 @@ input.invite-link {
   font-size: 12px;
 }
 
-.table-shell .seat.you {
-  background: #d6b15e;
-  color: #1d4a3c;
-  border-radius: 999px;
-  border-left: 0;
-}
-
-.table-shell .seat.you b {
-  color: #1d4a3c;
-}
-
 .table-shell .seat .icon {
   width: 13px;
   height: 13px;
@@ -1202,8 +1198,12 @@ input.invite-link {
   stroke: #1d4a3c;
 }
 
-.table-shell .seat.active:not(.you) {
-  box-shadow: inset 0 -2px 0 #d6b15e;
+.table-shell .seat.active {
+  background: #d6b15e;
+  color: #1d4a3c;
+  border: 2px solid #1d4a3c;
+  border-radius: 999px;
+  box-shadow: none;
 }
 
 .table-shell .panel,
