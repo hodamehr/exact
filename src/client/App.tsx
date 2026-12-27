@@ -103,6 +103,7 @@ export function App() {
   const [showForbiddenHelp, setShowForbiddenHelp] = useState(false);
   const socketRef = useRef<WebSocket | null>(null);
   const chatLogRef = useRef<HTMLDivElement | null>(null);
+  const playersStripRef = useRef<HTMLElement | null>(null);
   const handCountRef = useRef<number | null>(null);
   const chatEndRef = useRef<HTMLDivElement | null>(null);
   const nameRef = useRef(name);
@@ -324,6 +325,13 @@ export function App() {
       setShowForbiddenHelp(false);
     }
   }, [view?.phase, view?.forbiddenBid, view?.you, view?.currentPlayerId]);
+
+  useEffect(() => {
+    const strip = playersStripRef.current;
+    if (!strip || !view?.currentPlayerId || view.revealingTrick) return;
+    const active = strip.querySelector<HTMLElement>(".seat.active");
+    active?.scrollIntoView({ behavior: "smooth", inline: "center", block: "nearest" });
+  }, [view?.currentPlayerId, view?.phase, view?.revealingTrick]);
 
   useEffect(() => {
     if (!view || view.phase !== "lobby") {
@@ -1065,7 +1073,7 @@ export function App() {
           )}
 
           {(view.phase === "playing" || view.phase === "trump" || view.phase === "bidding" || view.revealingTrick) && (
-            <section className="players" aria-label="وضع بازیکن‌ها">
+            <section className="players" aria-label="وضع بازیکن‌ها" ref={playersStripRef}>
               {view.players.map((player) => {
                 const classes = [
                   "seat",
@@ -1123,13 +1131,19 @@ export function App() {
           )}
 
           {view.phase === "trump" && view.you === view.rulerId && (
-            <section className="panel play-panel">
+            <section className="panel play-panel trump-panel">
               <h2>حکم را انتخاب کنید</h2>
               <div className="suit-row">
                 {SUITS.map((suit) => (
-                  <button key={suit} type="button" className="suit-btn" onClick={() => send({ type: "trump", suit })}>
+                  <button
+                    key={suit}
+                    type="button"
+                    className={`suit-btn ${isRed(suit) ? "red" : "black"}`}
+                    aria-label={SUIT_LABEL[suit]}
+                    title={SUIT_LABEL[suit]}
+                    onClick={() => send({ type: "trump", suit })}
+                  >
                     <b>{SUIT_SYMBOL[suit]}</b>
-                    <span>{SUIT_LABEL[suit]}</span>
                   </button>
                 ))}
               </div>

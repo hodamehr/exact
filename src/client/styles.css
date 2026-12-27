@@ -571,7 +571,16 @@ label.check input {
 }
 
 .suit-btn b {
-  font-size: 22px;
+  font-size: 28px;
+  line-height: 1;
+}
+
+.suit-btn.red b {
+  color: #c1121f;
+}
+
+.suit-btn.black b {
+  color: #161616;
 }
 
 .card-corner {
@@ -1096,7 +1105,9 @@ input.invite-link {
   padding: 4px 8px;
   margin-bottom: 6px;
   flex: 0 0 auto;
-  min-height: 32px;
+  height: 36px;
+  min-height: 36px;
+  max-height: 36px;
 }
 
 .table-status > div {
@@ -1106,6 +1117,19 @@ input.invite-link {
   gap: 4px;
   text-align: center;
   padding: 0 2px;
+  min-width: 0;
+  overflow: hidden;
+}
+
+.table-status .ruler-mark,
+.table-status .turn-mark {
+  flex: 1 1 0;
+  width: 0;
+}
+
+.table-status .ruler-mark b,
+.table-status .turn-mark b {
+  flex: 1 1 auto;
   min-width: 0;
 }
 
@@ -1135,7 +1159,8 @@ input.invite-link {
 }
 
 .table-status .trump-mark {
-  flex: 0 0 auto;
+  flex: 0 0 78px;
+  width: 78px;
 }
 
 .table-status .trump-icon {
@@ -1219,6 +1244,7 @@ input.invite-link {
   align-items: stretch;
   gap: 0;
   overflow-x: auto;
+  scroll-behavior: smooth;
   background: #e7e0d2;
   border-radius: 999px;
   padding: 2px;
@@ -1346,6 +1372,32 @@ input.invite-link {
   min-height: 34px;
   padding: 0;
   font-weight: 700;
+}
+
+.table-shell .trump-panel {
+  display: flex;
+  flex-direction: column;
+}
+
+.table-shell .trump-panel .suit-row {
+  flex: 1 1 auto;
+  min-height: 0;
+  margin-top: 8px;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-rows: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.table-shell .trump-panel .suit-btn {
+  display: grid;
+  place-items: center;
+  min-height: 0;
+  height: 100%;
+  border-radius: 16px;
+}
+
+.table-shell .trump-panel .suit-btn b {
+  font-size: clamp(52px, 16vw, 96px);
 }
 
 .bid-help-text {
