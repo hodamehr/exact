@@ -78,6 +78,7 @@ export function toPlayerView(options: {
       id: player.id,
       name: player.name,
       isBot: player.isBot,
+      substituted: Boolean(player.substituted),
       cardsLeft: player.hand.length,
       bid: player.bid,
       taken: player.taken,

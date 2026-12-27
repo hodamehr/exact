@@ -248,7 +248,10 @@ function substituteSeat(room: Room, playerId: string, reason: "left" | "away") {
   seat.isBot = true;
   seat.substituted = true;
   const gameSeat = room.game?.players.find((player) => player.id === playerId);
-  if (gameSeat) gameSeat.isBot = true;
+  if (gameSeat) {
+    gameSeat.isBot = true;
+    gameSeat.substituted = true;
+  }
   noteRoom(
     room,
     reason === "left"
@@ -271,7 +274,10 @@ function reclaimSeat(room: Room, playerId: string) {
   seat.isBot = false;
   seat.substituted = false;
   const gameSeat = room.game?.players.find((player) => player.id === playerId);
-  if (gameSeat) gameSeat.isBot = false;
+  if (gameSeat) {
+    gameSeat.isBot = false;
+    gameSeat.substituted = false;
+  }
   if (room.botTimer && room.game?.currentPlayerId === playerId) {
     clearTimeout(room.botTimer);
     room.botTimer = null;

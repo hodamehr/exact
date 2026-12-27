@@ -35,6 +35,7 @@ export type PlayerInfo = {
   id: string;
   name: string;
   isBot: boolean;
+  substituted?: boolean;
 };
 
 export type TrickPlay = {
@@ -61,6 +62,7 @@ export type PublicPlayer = {
   id: string;
   name: string;
   isBot: boolean;
+  substituted?: boolean;
   cardsLeft: number;
   bid: number | null;
   taken: number;

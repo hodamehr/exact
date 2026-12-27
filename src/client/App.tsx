@@ -610,6 +610,10 @@ export function App() {
       : current
         ? `نوبت ${current.name}`
         : "";
+  const awayPlayers = view.players.filter((player) => player.substituted);
+  const awayNotice = awayPlayers
+    .map((player) => `${player.name} قطع شد؛ جایش ربات بازی می‌کند`)
+    .join(" · ");
 
   return (
     <main
@@ -959,6 +963,11 @@ export function App() {
               <b>{current?.name ?? "—"}</b>
             </div>
           </section>
+          {awayNotice ? (
+            <p className="away-notice" role="status">
+              {awayNotice}
+            </p>
+          ) : null}
           {showDealScores && view.lastDealScores && (
             <section className="panel">
               <h2>{view.phase === "gameOver" ? "پایان بازی" : "امتیاز این نوبت پخش"}</h2>
@@ -1029,6 +1038,7 @@ export function App() {
                   "seat",
                   player.id === view.rulerId ? "ruler" : "",
                   player.id === view.currentPlayerId && turnOpen ? "active" : "",
+                  player.substituted ? "away" : "",
                 ]
                   .filter(Boolean)
                   .join(" ");
@@ -1036,6 +1046,7 @@ export function App() {
                   <span key={player.id} className={classes}>
                     {player.id === view.rulerId ? <Icon name="crown" /> : null}
                     <b>{player.name}</b>
+                    {player.substituted ? <small>ربات</small> : null}
                     {player.bid !== null && (
                       <span>
                         {fa(player.taken)}/{fa(player.bid)}
