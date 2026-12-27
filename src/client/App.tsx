@@ -100,6 +100,7 @@ export function App() {
   const [chatText, setChatText] = useState("");
   const [chatOpen, setChatOpen] = useState(false);
   const [seenChatCount, setSeenChatCount] = useState(0);
+  const [showForbiddenHelp, setShowForbiddenHelp] = useState(false);
   const socketRef = useRef<WebSocket | null>(null);
   const chatLogRef = useRef<HTMLDivElement | null>(null);
   const handCountRef = useRef<number | null>(null);
@@ -203,6 +204,7 @@ export function App() {
           handCountRef.current = null;
           setShowSettings(false);
           setShowRules(false);
+          setShowForbiddenHelp(false);
           setJoinNotice("");
           setHomeStep("menu");
           const code = message.type === "left" && message.canReturn ? message.roomCode ?? "" : "";
@@ -316,6 +318,12 @@ export function App() {
   useEffect(() => {
     setSelectedCard(null);
   }, [view?.currentPlayerId, view?.phase, view?.currentTrick.length]);
+
+  useEffect(() => {
+    if (view?.phase !== "bidding" || view.forbiddenBid === null || view.you !== view.currentPlayerId) {
+      setShowForbiddenHelp(false);
+    }
+  }, [view?.phase, view?.forbiddenBid, view?.you, view?.currentPlayerId]);
 
   useEffect(() => {
     if (!view || view.phase !== "lobby") {
@@ -976,6 +984,7 @@ export function App() {
               <span className={`table-status-icon trump-icon ${view.trump && isRed(view.trump) ? "red" : "black"}`}>
                 {view.trump ? SUIT_SYMBOL[view.trump] : "—"}
               </span>
+              <small>حکم</small>
             </div>
             <div className="ruler-mark">
               <Icon name="crown" />
@@ -1144,7 +1153,21 @@ export function App() {
               <p className="bid-alert" role="alert">
                 باید دقیقاً همین تعداد دستی که انتخاب می‌کنید را بگیرید؛ نه کمتر و نه بیشتر.
               </p>
-              {view.forbiddenBid !== null && <p className="bid-forbidden">عدد ممنوع: {fa(view.forbiddenBid)}</p>}
+              {view.forbiddenBid !== null && (
+                <p className="bid-forbidden">
+                  <button
+                    type="button"
+                    className="bid-help"
+                    aria-label={`توضیح عدد ممنوع ${fa(view.forbiddenBid)}`}
+                    title="توضیح"
+                    aria-expanded={showForbiddenHelp}
+                    onClick={() => setShowForbiddenHelp((open) => !open)}
+                  >
+                    i
+                  </button>
+                  <span>عدد ممنوع: {fa(view.forbiddenBid)}</span>
+                </p>
+              )}
               <div className="bid-grid">
                 {Array.from({ length: view.cardsEach + 1 }, (_, value) => (
                   <button
@@ -1157,6 +1180,13 @@ export function App() {
                   </button>
                 ))}
               </div>
+              {showForbiddenHelp && view.forbiddenBid !== null && (
+                <p className="bid-help-text" role="note">
+                  شما نفر آخر هستید و نمی‌توانید عدد {fa(view.forbiddenBid)} را انتخاب کنید، چون با آن جمع
+                  اعلام همه برابر تعداد دست‌ها می‌شود. اگر عدد دیگری را بگیرید و دقیقاً همان را ببرید، ۱۵
+                  امتیاز به شما اضافه می‌شود.
+                </p>
+              )}
             </section>
           )}
 

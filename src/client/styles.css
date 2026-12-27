@@ -1306,9 +1306,30 @@ input.invite-link {
 }
 
 .bid-forbidden {
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 6px;
   margin: 0 0 10px;
   text-align: right;
   font-size: 13px;
+}
+
+.table-shell .bid-help {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 16px;
+  height: 16px;
+  min-height: 16px;
+  padding: 0;
+  border: 1px solid var(--gold);
+  border-radius: 50%;
+  background: var(--gold);
+  color: #1d4a3c;
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 1;
 }
 
 .table-shell .bid-grid {
@@ -1325,6 +1346,19 @@ input.invite-link {
   min-height: 34px;
   padding: 0;
   font-weight: 700;
+}
+
+.bid-help-text {
+  margin: 8px 0 0;
+  padding: 6px 8px;
+  border: 1px solid #c1121f;
+  border-radius: 8px;
+  background: #fdecee;
+  color: #c1121f;
+  text-align: right;
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 1.45;
 }
 
 .table-shell .suit-row {
