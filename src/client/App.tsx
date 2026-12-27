@@ -1137,6 +1137,9 @@ export function App() {
                 </p>
               )}
               <h2>چند دست می‌گیرید؟</h2>
+              <p className="bid-alert" role="alert">
+                باید دقیقاً همین تعداد دستی که انتخاب می‌کنید را بگیرید؛ نه کمتر و نه بیشتر.
+              </p>
               {view.forbiddenBid !== null && <p className="bid-forbidden">عدد ممنوع: {fa(view.forbiddenBid)}</p>}
               <div className="bid-grid">
                 {Array.from({ length: view.cardsEach + 1 }, (_, value) => (

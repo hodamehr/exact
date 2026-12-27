@@ -1292,6 +1292,19 @@ input.invite-link {
   font-weight: 700;
 }
 
+.bid-alert {
+  margin: 0 0 8px;
+  padding: 6px 8px;
+  border: 1px solid #c1121f;
+  border-radius: 8px;
+  background: #fdecee;
+  color: #c1121f;
+  text-align: center;
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 1.4;
+}
+
 .bid-forbidden {
   margin: 0 0 10px;
   text-align: right;
