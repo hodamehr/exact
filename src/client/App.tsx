@@ -992,7 +992,6 @@ export function App() {
               <span className={`table-status-icon trump-icon ${view.trump && isRed(view.trump) ? "red" : "black"}`}>
                 {view.trump ? SUIT_SYMBOL[view.trump] : "—"}
               </span>
-              <small>حکم</small>
             </div>
             <div className="ruler-mark">
               <Icon name="crown" />

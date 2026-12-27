@@ -1097,8 +1097,8 @@ input.invite-link {
 .table-status {
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  gap: 6px;
+  justify-content: stretch;
+  gap: 0;
   background: #fbf8f1;
   border: 1px solid #d6b15e;
   border-radius: 12px;
@@ -1116,11 +1116,12 @@ input.invite-link {
   justify-content: center;
   gap: 4px;
   text-align: center;
-  padding: 0 2px;
+  padding: 0 6px;
   min-width: 0;
   overflow: hidden;
 }
 
+.table-status .trump-mark,
 .table-status .ruler-mark,
 .table-status .turn-mark {
   flex: 1 1 0;
@@ -1135,7 +1136,6 @@ input.invite-link {
 
 .table-status > div + div {
   border-right: 1px solid rgba(214, 177, 94, 0.7);
-  padding-right: 8px;
 }
 
 .table-status small {
@@ -1159,8 +1159,7 @@ input.invite-link {
 }
 
 .table-status .trump-mark {
-  flex: 0 0 78px;
-  width: 78px;
+  flex: 1 1 0;
 }
 
 .table-status .trump-icon {
