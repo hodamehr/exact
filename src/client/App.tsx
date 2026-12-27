@@ -4,7 +4,7 @@ import { ALLOWED_PLAYER_COUNTS, PLAYER_TABLE, SUITS, type Card, type PlayerView 
 import { CardFace } from "./CardFace";
 import { fa } from "./fa";
 import { normalizeRoomCode } from "../shared/room";
-import { setupTelegram, shareTelegramLink, telegramInitData, telegramStartRoom } from "./telegram";
+import { confirmAction, setupTelegram, shareTelegramLink, telegramInitData, telegramStartRoom } from "./telegram";
 import { loadPrefs, playTurnSound, savePrefs, vibrateTurn, type PersonalPrefs } from "./prefs";
 import { Rules } from "./Rules";
 import { Icon } from "./Icon";
@@ -368,6 +368,14 @@ export function App() {
     setPrefs((current) => ({ ...current, ...patch }));
   }
 
+  async function leaveTable() {
+    const message = view?.phase === "lobby"
+      ? "از میز خارج می‌شوید؟"
+      : "از بازی خارج می‌شوید؟ یک ربات جای شما بازی می‌کند.";
+    if (!(await confirmAction(message))) return;
+    send({ type: "leave" });
+  }
+
   function saveDisplayName() {
     const next = displayName.trim();
     if (next.length < 2) {
@@ -686,6 +694,15 @@ export function App() {
             }}
           >
             <Icon name="gear" />
+          </button>
+          <button
+            type="button"
+            className="table-tool"
+            aria-label="خروج از بازی"
+            title="خروج از بازی"
+            onClick={() => void leaveTable()}
+          >
+            <Icon name="close" />
           </button>
         </div>
       </header>

@@ -45,17 +45,19 @@ type Room = {
   playerCount: number;
   rounds: number;
   botsOnly: boolean;
-  players: { id: string; name: string; isBot: boolean }[];
+  players: { id: string; name: string; isBot: boolean; substituted?: boolean }[];
   game: ExactGame | null;
   chat: ChatMessage[];
   botTimer: ReturnType<typeof setTimeout> | null;
   trickRevealTimer: ReturnType<typeof setTimeout> | null;
   revealingTrick: boolean;
   revealedTrickKey: string;
+  awayTimers: Map<string, ReturnType<typeof setTimeout>>;
 };
 
 const BOT_DELAY_MS = Number(process.env.BOT_DELAY_MS ?? 850);
 const TRICK_REVEAL_MS = Number(process.env.TRICK_REVEAL_MS ?? 2500);
+const DISCONNECT_GRACE_MS = Number(process.env.DISCONNECT_GRACE_MS ?? 8000);
 
 const clients = new Map<WebSocket, Client>();
 const rooms = new Map<string, Room>();
@@ -157,7 +159,9 @@ function restoreSeat(client: Client, roomCode: string) {
   const seated = findRoomByPlayer(client.id);
   if (seated) {
     client.roomCode = seated.code;
+    reclaimSeat(seated, client.id);
     broadcastRoom(seated);
+    if (seated.game) pushState(seated);
   }
 }
 
@@ -181,6 +185,7 @@ function trickKey(game: ExactGame): string {
 function closeRoom(room: Room, message: string) {
   if (room.botTimer) clearTimeout(room.botTimer);
   clearTrickReveal(room);
+  clearAwayTimers(room);
   for (const client of roomClients(room)) {
     client.roomCode = null;
     send(client.socket, { type: "closed", error: message });
@@ -188,16 +193,133 @@ function closeRoom(room: Room, message: string) {
   rooms.delete(room.code);
 }
 
+function playerOnline(playerId: string, roomCode: string): boolean {
+  for (const client of clients.values()) {
+    if (
+      client.id === playerId &&
+      client.registered &&
+      client.roomCode === roomCode &&
+      client.socket.readyState === client.socket.OPEN
+    ) {
+      return true;
+    }
+  }
+  return false;
+}
+
+function clearAwayTimer(room: Room, playerId: string) {
+  const timer = room.awayTimers.get(playerId);
+  if (!timer) return;
+  clearTimeout(timer);
+  room.awayTimers.delete(playerId);
+}
+
+function clearAwayTimers(room: Room) {
+  for (const timer of room.awayTimers.values()) clearTimeout(timer);
+  room.awayTimers.clear();
+}
+
+function noteRoom(room: Room, text: string) {
+  room.chat.push({
+    id: uid("msg"),
+    playerId: "system",
+    name: "میز",
+    text,
+    at: Date.now(),
+  });
+  room.chat = room.chat.slice(-80);
+}
+
+function transferHostIfNeeded(room: Room) {
+  const host = room.players.find((player) => player.id === room.hostId);
+  if (host && !host.isBot) return;
+  const next = room.players.find((player) => !player.isBot);
+  if (next) room.hostId = next.id;
+}
+
+function remainingHumans(room: Room) {
+  return room.players.filter((player) => !player.isBot);
+}
+
+function substituteSeat(room: Room, playerId: string, reason: "left" | "away") {
+  const seat = room.players.find((player) => player.id === playerId);
+  if (!seat || seat.substituted || (seat.isBot && !seat.substituted)) return;
+  if (seat.isBot) return;
+  seat.isBot = true;
+  seat.substituted = true;
+  const gameSeat = room.game?.players.find((player) => player.id === playerId);
+  if (gameSeat) gameSeat.isBot = true;
+  noteRoom(
+    room,
+    reason === "left"
+      ? `${seat.name} خارج شد؛ ربات جای او بازی می‌کند`
+      : `${seat.name} قطع شد؛ ربات جای او بازی می‌کند`,
+  );
+  transferHostIfNeeded(room);
+  if (remainingHumans(room).length === 0) {
+    closeRoom(room, "بازی بسته شد");
+    return;
+  }
+  if (room.game) pushState(room);
+  else broadcastRoom(room);
+}
+
+function reclaimSeat(room: Room, playerId: string) {
+  clearAwayTimer(room, playerId);
+  const seat = room.players.find((player) => player.id === playerId);
+  if (!seat?.substituted) return;
+  seat.isBot = false;
+  seat.substituted = false;
+  const gameSeat = room.game?.players.find((player) => player.id === playerId);
+  if (gameSeat) gameSeat.isBot = false;
+  if (room.botTimer && room.game?.currentPlayerId === playerId) {
+    clearTimeout(room.botTimer);
+    room.botTimer = null;
+  }
+  noteRoom(room, `${seat.name} برگشت`);
+}
+
+function scheduleAway(room: Room, playerId: string) {
+  clearAwayTimer(room, playerId);
+  room.awayTimers.set(
+    playerId,
+    setTimeout(() => {
+      room.awayTimers.delete(playerId);
+      if (!rooms.has(room.code) || playerOnline(playerId, room.code)) return;
+      if (room.game) {
+        substituteSeat(room, playerId, "away");
+        return;
+      }
+      const seat = room.players.find((player) => player.id === playerId);
+      if (!seat) return;
+      room.players = room.players.filter((player) => player.id !== playerId);
+      const humans = remainingHumans(room);
+      if (humans.length === 0) {
+        closeRoom(room, "بازی بسته شد");
+        return;
+      }
+      if (room.hostId === playerId) room.hostId = humans[0].id;
+      broadcastRoom(room);
+    }, DISCONNECT_GRACE_MS),
+  );
+}
+
 function leaveRoom(client: Client, dropSeat: boolean) {
   const room = findRoomByPlayer(client.id) ?? getRoom(client);
   client.roomCode = null;
   if (!room) return;
-  if (room.game || !dropSeat) return;
+  clearAwayTimer(room, client.id);
+  if (room.game) {
+    substituteSeat(room, client.id, "left");
+    return;
+  }
+  if (!dropSeat) return;
   room.players = room.players.filter((player) => player.id !== client.id);
-  const humans = room.players.filter((player) => !player.isBot);
+  const humans = remainingHumans(room);
   if (humans.length === 0) {
     if (room.botTimer) clearTimeout(room.botTimer);
     clearTrickReveal(room);
+    clearAwayTimers(room);
     rooms.delete(room.code);
     return;
   }
@@ -213,7 +335,9 @@ function enterRoom(client: Client, code: string): boolean {
   }
   if (room.players.some((player) => player.id === client.id)) {
     client.roomCode = room.code;
+    reclaimSeat(room, client.id);
     broadcastRoom(room);
+    if (room.game) pushState(room);
     return true;
   }
   if (room.game) {
@@ -418,6 +542,15 @@ function handleMessage(client: Client, raw: string) {
     clearTrickReveal(room);
     room.revealedTrickKey = "";
     room.game = null;
+    room.players = room.players.filter((player) => !player.substituted || playerOnline(player.id, room.code));
+    for (const player of room.players) {
+      if (player.substituted && playerOnline(player.id, room.code)) reclaimSeat(room, player.id);
+    }
+    transferHostIfNeeded(room);
+    if (remainingHumans(room).length === 0) {
+      closeRoom(room, "بازی بسته شد");
+      return;
+    }
     if (room.botsOnly) fillRoomBots(room);
     broadcastRoom(room);
     return;
@@ -486,6 +619,7 @@ function handleMessage(client: Client, raw: string) {
       trickRevealTimer: null,
       revealingTrick: false,
       revealedTrickKey: "",
+      awayTimers: new Map(),
     };
     if (botsOnly) fillRoomBots(room);
     rooms.set(room.code, room);
@@ -741,6 +875,10 @@ wss.on("connection", (socket) => {
   socket.on("message", (data) => handleMessage(client, String(data)));
   socket.on("close", () => {
     clients.delete(socket);
+    if (!client.registered) return;
+    const room = findRoomByPlayer(client.id);
+    if (!room || playerOnline(client.id, room.code)) return;
+    scheduleAway(room, client.id);
   });
 });
 

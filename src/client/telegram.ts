@@ -4,6 +4,7 @@ type TelegramWebApp = {
   ready: () => void;
   expand: () => void;
   openTelegramLink?: (url: string) => void;
+  showConfirm?: (message: string, callback: (ok: boolean) => void) => void;
   HapticFeedback?: {
     impactOccurred: (style: "light" | "medium" | "heavy" | "rigid" | "soft") => void;
   };
@@ -44,6 +45,16 @@ export function telegramStartRoom(): string {
   const fromApp = normalizeRoomCode(window.Telegram?.WebApp?.initDataUnsafe?.start_param);
   if (fromApp) return fromApp;
   return normalizeRoomCode(new URLSearchParams(location.search).get("tgWebAppStartParam"));
+}
+
+export function confirmAction(message: string): Promise<boolean> {
+  const app = window.Telegram?.WebApp;
+  if (app?.showConfirm) {
+    return new Promise((resolve) => {
+      app.showConfirm?.(message, (ok) => resolve(Boolean(ok)));
+    });
+  }
+  return Promise.resolve(window.confirm(message));
 }
 
 export function shareTelegramLink(link: string, text: string): boolean {
