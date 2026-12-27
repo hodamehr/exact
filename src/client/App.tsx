@@ -914,7 +914,7 @@ export function App() {
                 </button>
                 <button type="button" className="lobby-invite-btn" onClick={shareInvite}>
                   <Icon name="send" />
-                  ارسال به تلگرام
+                  ارسال دعوتنامه با تلگرام
                 </button>
               </div>
             </div>
@@ -935,17 +935,17 @@ export function App() {
             <div className="lobby-short">
               <p>
                 {view.canStart
-                  ? `${fa(view.players.length)} نفر آمده‌اند. با همین تعداد بازی شود یا بقیه با ربات پر شوند؟`
-                  : "برای شروع، بقیه جاها با ربات پر شوند یا منتظر بازیکن بمانید."}
+                  ? `شروع بازی با تعداد ${fa(view.players.length)} نفر، یا بقیه اعضا با ربات پر میشود.`
+                  : "بقیه اعضا با ربات پر میشود، یا منتظر بازیکن بمانید."}
               </p>
               {view.canStart ? (
                 <button type="button" className="lobby-start" onClick={() => send({ type: "start" })}>
                   <Icon name="play" />
-                  بازی با {fa(view.players.length)} نفر
+                  شروع بازی با تعداد {fa(view.players.length)} نفر
                 </button>
               ) : null}
               <button type="button" className="lobby-fill" onClick={() => send({ type: "fillBots" })}>
-                بقیه با ربات پر شوند
+                بقیه اعضا با ربات پر میشود
               </button>
             </div>
           ) : view.you === view.hostId ? (
