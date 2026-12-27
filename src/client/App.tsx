@@ -1304,6 +1304,14 @@ export function App() {
             setChatOpen(true);
           }}
         >
+          <button type="submit" className="icon-btn icon-only" aria-label="ارسال" title="ارسال">
+            <Icon name="send" />
+          </button>
+          <input
+            value={chatText}
+            onChange={(event) => setChatText(event.target.value)}
+            maxLength={200}
+          />
           <button
             type="button"
             className="chat-expand"
@@ -1315,14 +1323,6 @@ export function App() {
             {!chatOpen && view.chat.length > seenChatCount ? (
               <span className="chat-badge">{fa(view.chat.length - seenChatCount)}</span>
             ) : null}
-          </button>
-          <input
-            value={chatText}
-            onChange={(event) => setChatText(event.target.value)}
-            maxLength={200}
-          />
-          <button type="submit" className="icon-btn icon-only" aria-label="ارسال" title="ارسال">
-            <Icon name="send" />
           </button>
         </form>
       </section>
