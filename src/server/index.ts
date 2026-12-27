@@ -9,6 +9,7 @@ import { ExactGame } from "../shared/engine";
 import { toPlayerView } from "../shared/view";
 import {
   ALLOWED_PLAYER_COUNTS,
+  nextAllowedPlayerCount,
   type Card,
   type ChatMessage,
   type Suit,
@@ -45,6 +46,7 @@ type Room = {
   playerCount: number;
   rounds: number;
   botsOnly: boolean;
+  lobbyFilled: boolean;
   players: { id: string; name: string; isBot: boolean; substituted?: boolean }[];
   game: ExactGame | null;
   chat: ChatMessage[];
@@ -82,6 +84,7 @@ function send(socket: WebSocket, payload: unknown) {
 }
 
 function broadcastRoom(room: Room) {
+  if (!room.game) ensurePlayableLobby(room);
   for (const client of clients.values()) {
     if (client.roomCode !== room.code) continue;
     const view = toPlayerView({
@@ -104,13 +107,43 @@ function broadcastRoom(room: Room) {
   }
 }
 
-function fillRoomBots(room: Room) {
+function fillUntil(room: Room, target: number) {
   let n = 1;
   while (room.players.some((player) => player.name === `ربات ${n}`)) n += 1;
-  while (room.players.length < room.playerCount) {
+  while (room.players.length < target) {
     room.players.push({ id: uid("bot"), name: `ربات ${n}`, isBot: true });
     n += 1;
   }
+}
+
+function fillRoomBots(room: Room) {
+  fillUntil(room, room.playerCount);
+}
+
+function dropLobbyBot(room: Room): boolean {
+  for (let index = room.players.length - 1; index >= 0; index -= 1) {
+    if (!room.players[index].isBot) continue;
+    room.players.splice(index, 1);
+    return true;
+  }
+  return false;
+}
+
+function ensurePlayableLobby(room: Room) {
+  if (room.game) return;
+  if (room.botsOnly) {
+    fillRoomBots(room);
+    return;
+  }
+  if (!room.lobbyFilled) {
+    room.players = room.players.filter((player) => !player.isBot);
+  }
+  while (room.players.length > room.playerCount) {
+    if (!dropLobbyBot(room)) break;
+  }
+  if (ALLOWED_PLAYER_COUNTS.includes(room.players.length)) return;
+  const target = nextAllowedPlayerCount(room.players.length, room.playerCount);
+  if (target) fillUntil(room, target);
 }
 
 function getRoom(client: Client): Room | null {
@@ -305,6 +338,7 @@ function scheduleAway(room: Room, playerId: string) {
         return;
       }
       if (room.hostId === playerId) room.hostId = humans[0].id;
+      ensurePlayableLobby(room);
       broadcastRoom(room);
     }, DISCONNECT_GRACE_MS),
   );
@@ -330,6 +364,7 @@ function leaveRoom(client: Client, dropSeat: boolean) {
     return;
   }
   if (room.hostId === client.id) room.hostId = humans[0].id;
+  ensurePlayableLobby(room);
   broadcastRoom(room);
 }
 
@@ -354,7 +389,7 @@ function enterRoom(client: Client, code: string): boolean {
     send(client.socket, { type: "error", error: "این میز فقط با ربات است" });
     return false;
   }
-  if (room.players.length >= room.playerCount) {
+  if (room.players.length >= room.playerCount && !dropLobbyBot(room)) {
     send(client.socket, { type: "error", error: "میز پر است" });
     return false;
   }
@@ -525,7 +560,7 @@ function handleMessage(client: Client, raw: string) {
         ...room.players.filter((player) => player.isBot),
       ].slice(0, playerCount);
     }
-    if (room.botsOnly) fillRoomBots(room);
+    ensurePlayableLobby(room);
     broadcastRoom(room);
     return;
   }
@@ -557,7 +592,7 @@ function handleMessage(client: Client, raw: string) {
       closeRoom(room, "بازی بسته شد");
       return;
     }
-    if (room.botsOnly) fillRoomBots(room);
+    ensurePlayableLobby(room);
     broadcastRoom(room);
     return;
   }
@@ -618,6 +653,7 @@ function handleMessage(client: Client, raw: string) {
       playerCount,
       rounds,
       botsOnly,
+      lobbyFilled: botsOnly,
       players: [{ id: client.id, name: client.name, isBot: false }],
       game: null,
       chat: [],
@@ -628,6 +664,7 @@ function handleMessage(client: Client, raw: string) {
       awayTimers: new Map(),
     };
     if (botsOnly) fillRoomBots(room);
+    else ensurePlayableLobby(room);
     rooms.set(room.code, room);
     client.roomCode = room.code;
     broadcastRoom(room);
@@ -652,6 +689,7 @@ function handleMessage(client: Client, raw: string) {
       send(client.socket, { type: "error", error: "فقط میزبان می‌تواند ربات اضافه کند" });
       return;
     }
+    room.lobbyFilled = true;
     fillRoomBots(room);
     broadcastRoom(room);
     return;

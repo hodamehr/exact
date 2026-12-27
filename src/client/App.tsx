@@ -82,7 +82,6 @@ export function App() {
   const [showSettings, setShowSettings] = useState(false);
   const [settingsTab, setSettingsTab] = useState<"personal" | "table">("personal");
   const [showRules, setShowRules] = useState(false);
-  const [lobbyPanel, setLobbyPanel] = useState<"members" | null>(null);
   const [settingsCount, setSettingsCount] = useState(4);
   const [settingsRounds, setSettingsRounds] = useState(1);
   const [prefs, setPrefs] = useState<PersonalPrefs>(loadPrefs);
@@ -198,7 +197,6 @@ export function App() {
           setShowSettings(false);
           setShowRules(false);
           setJoinNotice("");
-          setLobbyPanel(null);
           setHomeStep("menu");
           history.replaceState(null, "", "/");
           if (message.type === "closed") setError(message.error);
@@ -312,7 +310,9 @@ export function App() {
       return;
     }
     const previous = seenPlayersRef.current;
-    const newcomers = view.players.filter((player) => player.id !== view.you && !previous.includes(player.id));
+    const newcomers = view.players.filter(
+      (player) => player.id !== view.you && !player.isBot && !previous.includes(player.id),
+    );
     seenPlayersRef.current = view.players.map((player) => player.id);
     if (previous.length === 0 || newcomers.length === 0) return;
     setJoinNotice(`${newcomers.map((player) => player.name).join("، ")} وارد میز شد`);
@@ -895,7 +895,32 @@ export function App() {
               </button>
             </div>
           )}
-          {view.you === view.hostId ? (
+          <ul className="lobby-members">
+            <li className="lobby-members-count">
+              {fa(view.players.length)} از {fa(view.playerCount)} نفر
+            </li>
+            {view.players.map((player) => (
+              <li key={player.id}>
+                {player.name}
+                {player.id === view.hostId ? " · میزبان" : ""}
+                {player.isBot ? " · ربات" : ""}
+              </li>
+            ))}
+          </ul>
+          {view.you === view.hostId && view.players.length < view.playerCount && view.canStart ? (
+            <div className="lobby-short">
+              <p>
+                {fa(view.players.length)} نفر آمده‌اند. با همین تعداد بازی شود یا بقیه با ربات پر شوند؟
+              </p>
+              <button type="button" className="lobby-start" onClick={() => send({ type: "start" })}>
+                <Icon name="play" />
+                بازی با {fa(view.players.length)} نفر
+              </button>
+              <button type="button" className="lobby-fill" onClick={() => send({ type: "fillBots" })}>
+                بقیه با ربات پر شوند
+              </button>
+            </div>
+          ) : view.you === view.hostId ? (
             <button
               type="button"
               className="lobby-start"
@@ -908,36 +933,6 @@ export function App() {
             </button>
           ) : (
             <p className="lobby-wait">منتظر شروع میزبان</p>
-          )}
-          <div className="lobby-actions">
-            {view.you === view.hostId && !view.botsOnly && view.players.length < view.playerCount && (
-              <button type="button" className="lobby-action" aria-label="بازی با ربات" onClick={() => send({ type: "fillBots" })}>
-                <span className="lobby-action-icon">
-                  <Icon name="bot" />
-                </span>
-                بازی با ربات
-              </button>
-            )}
-            <button
-              type="button"
-              className="lobby-action"
-              onClick={() => setLobbyPanel((panel) => (panel === "members" ? null : "members"))}
-            >
-              <span className="lobby-action-icon">
-                <Icon name="users" />
-              </span>
-              اعضای میز
-            </button>
-          </div>
-          {lobbyPanel === "members" && (
-            <ul className="lobby-members">
-              {view.players.map((player) => (
-                <li key={player.id}>
-                  {player.name}
-                  {player.id === view.hostId ? " · میزبان" : ""}
-                </li>
-              ))}
-            </ul>
           )}
           <button type="button" className="text-button lobby-leave" onClick={() => send({ type: "leave" })}>
             میز جدید بسازم

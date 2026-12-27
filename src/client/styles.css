@@ -967,6 +967,39 @@ input.invite-link {
   color: #1d4a3c;
 }
 
+.lobby-members-count {
+  margin-bottom: 6px;
+  color: #54796c;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.lobby-short {
+  width: min(100%, 360px);
+  display: grid;
+  gap: 8px;
+  justify-items: center;
+}
+
+.lobby-short p {
+  margin: 0;
+  text-align: center;
+  color: #1d4a3c;
+  font-size: 13px;
+  font-weight: 700;
+  line-height: 1.5;
+}
+
+.lobby-fill {
+  width: min(100%, 280px);
+  height: 44px;
+  border-radius: 999px;
+  background: #fbf8f1;
+  color: #1d4a3c;
+  border: 2px solid #d6b15e;
+  font-size: 15px;
+}
+
 .lobby-leave {
   color: #54796c;
 }

@@ -23,6 +23,10 @@ export const PLAYER_TABLE: Record<number, { cardsEach: number; twosRemoved: numb
 
 export const ALLOWED_PLAYER_COUNTS = Object.keys(PLAYER_TABLE).map(Number);
 
+export function nextAllowedPlayerCount(count: number, max = 13): number | null {
+  return ALLOWED_PLAYER_COUNTS.find((allowed) => allowed >= count && allowed <= max) ?? null;
+}
+
 export type Phase =
   | "lobby"
   | "trump"
