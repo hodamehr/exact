@@ -889,41 +889,43 @@ input.invite-link {
 
 .lobby-invite {
   width: min(100%, 360px);
-  min-height: 56px;
-  border: 1.5px solid #d6b15e;
-  border-radius: 16px;
-  background: #fbf8f1;
   display: grid;
-  grid-template-columns: 1fr auto 1fr;
-  align-items: center;
-  padding: 6px 8px;
-  direction: ltr;
+  gap: 8px;
+  justify-items: center;
 }
 
-.lobby-invite-side {
-  background: transparent;
-  color: #1d4a3c;
-  display: flex;
+.lobby-invite-actions {
+  width: 100%;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+
+.lobby-invite-btn {
+  min-height: 44px;
+  border-radius: 12px;
+  background: #1d4a3c;
+  color: #f5f1e8;
+  border: 2px solid #d6b15e;
+  display: inline-flex;
   align-items: center;
   justify-content: center;
   gap: 6px;
-  padding: 4px;
+  padding: 8px 10px;
+  font-size: 13px;
+  font-weight: 700;
 }
 
-.lobby-invite-side span {
-  display: grid;
-  text-align: left;
-}
-
-.lobby-invite-side small {
-  color: #54796c;
-  font-size: 10px;
+.lobby-invite-btn .icon {
+  width: 16px;
+  height: 16px;
 }
 
 .lobby-code {
-  padding: 0 10px;
-  border-right: 1px solid #d6b15e;
-  border-left: 1px solid #d6b15e;
+  padding: 8px 16px;
+  border: 1.5px solid #d6b15e;
+  border-radius: 12px;
+  background: #fbf8f1;
   letter-spacing: 0.12em;
   direction: ltr;
   color: #1d4a3c;

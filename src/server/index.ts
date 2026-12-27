@@ -122,7 +122,7 @@ function fillRoomBots(room: Room) {
 
 function dropLobbyBot(room: Room): boolean {
   for (let index = room.players.length - 1; index >= 0; index -= 1) {
-    if (!room.players[index].isBot) continue;
+    if (!room.players[index].isBot || room.players[index].substituted) continue;
     room.players.splice(index, 1);
     return true;
   }
@@ -136,12 +136,13 @@ function ensurePlayableLobby(room: Room) {
     return;
   }
   if (!room.lobbyFilled) {
-    room.players = room.players.filter((player) => !player.isBot);
+    room.players = room.players.filter((player) => !player.isBot || player.substituted);
   }
   while (room.players.length > room.playerCount) {
     if (!dropLobbyBot(room)) break;
   }
   if (ALLOWED_PLAYER_COUNTS.includes(room.players.length)) return;
+  if (room.players.length < 3) return;
   const target = nextAllowedPlayerCount(room.players.length, room.playerCount);
   if (target) fillUntil(room, target);
 }
@@ -344,16 +345,23 @@ function scheduleAway(room: Room, playerId: string) {
   );
 }
 
-function leaveRoom(client: Client, dropSeat: boolean) {
+function leaveRoom(
+  client: Client,
+  dropSeat: boolean,
+  release = false,
+): { canReturn: boolean; roomCode: string } {
   const room = findRoomByPlayer(client.id) ?? getRoom(client);
   client.roomCode = null;
-  if (!room) return;
+  if (!room) return { canReturn: false, roomCode: "" };
+  const code = room.code;
   clearAwayTimer(room, client.id);
-  if (room.game) {
+  if (!dropSeat) return { canReturn: false, roomCode: "" };
+  if (room.game || !release) {
     substituteSeat(room, client.id, "left");
-    return;
+    const still = rooms.get(code);
+    const canReturn = Boolean(still?.players.some((player) => player.id === client.id && player.substituted));
+    return { canReturn, roomCode: canReturn ? code : "" };
   }
-  if (!dropSeat) return;
   room.players = room.players.filter((player) => player.id !== client.id);
   const humans = remainingHumans(room);
   if (humans.length === 0) {
@@ -361,11 +369,12 @@ function leaveRoom(client: Client, dropSeat: boolean) {
     clearTrickReveal(room);
     clearAwayTimers(room);
     rooms.delete(room.code);
-    return;
+    return { canReturn: false, roomCode: "" };
   }
   if (room.hostId === client.id) room.hostId = humans[0].id;
   ensurePlayableLobby(room);
   broadcastRoom(room);
+  return { canReturn: false, roomCode: "" };
 }
 
 function enterRoom(client: Client, code: string): boolean {
@@ -394,7 +403,7 @@ function enterRoom(client: Client, code: string): boolean {
     return false;
   }
   const previous = findRoomByPlayer(client.id);
-  if (previous && previous.code !== room.code) leaveRoom(client, true);
+  if (previous && previous.code !== room.code) leaveRoom(client, true, true);
   room.players.push({ id: client.id, name: client.name, isBot: false });
   client.roomCode = room.code;
   broadcastRoom(room);
@@ -493,8 +502,8 @@ function handleMessage(client: Client, raw: string) {
 
   if (type === "leave") {
     if (!requireRegistered(client)) return;
-    leaveRoom(client, true);
-    send(client.socket, { type: "left" });
+    const left = leaveRoom(client, true);
+    send(client.socket, { type: "left", roomCode: left.roomCode, canReturn: left.canReturn });
     return;
   }
 
@@ -645,7 +654,7 @@ function handleMessage(client: Client, raw: string) {
       send(client.socket, { type: "error", error: "تعداد دور نامعتبر است" });
       return;
     }
-    leaveRoom(client, true);
+    leaveRoom(client, true, true);
     const botsOnly = Boolean(message.withBots);
     const room: Room = {
       code: roomCode(),

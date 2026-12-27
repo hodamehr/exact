@@ -13,11 +13,12 @@ type ServerMessage =
   | { type: "welcome"; id: string }
   | { type: "registered"; id: string; name: string; token: string; username?: string | null }
   | { type: "state"; view: PlayerView }
-  | { type: "left" }
+  | { type: "left"; roomCode?: string; canReturn?: boolean }
   | { type: "closed"; error: string }
   | { type: "error"; error: string };
 
 const TOKEN_KEY = "exact.token";
+const RETURN_KEY = "exact.returnRoom";
 
 function wsUrl(): string {
   const protocol = location.protocol === "https:" ? "wss" : "ws";
@@ -75,6 +76,7 @@ export function App() {
   const [view, setView] = useState<PlayerView | null>(null);
   const [error, setError] = useState("");
   const [joinCode, setJoinCode] = useState(roomFromUrl);
+  const [returnRoom, setReturnRoom] = useState(() => sessionStorage.getItem(RETURN_KEY) ?? "");
   const [copied, setCopied] = useState(false);
   const [joinNotice, setJoinNotice] = useState("");
   const seenPlayersRef = useRef<string[]>([]);
@@ -169,6 +171,8 @@ export function App() {
         }
         if (message.type === "state") {
           setView(message.view);
+          setReturnRoom("");
+          sessionStorage.removeItem(RETURN_KEY);
           setSettingsCount(message.view.playerCount);
           setSettingsRounds(message.view.rounds);
           const nextHandCount = message.view.hand.length;
@@ -198,6 +202,10 @@ export function App() {
           setShowRules(false);
           setJoinNotice("");
           setHomeStep("menu");
+          const code = message.type === "left" && message.canReturn ? message.roomCode ?? "" : "";
+          setReturnRoom(code);
+          if (code) sessionStorage.setItem(RETURN_KEY, code);
+          else sessionStorage.removeItem(RETURN_KEY);
           history.replaceState(null, "", "/");
           if (message.type === "closed") setError(message.error);
         }
@@ -236,6 +244,8 @@ export function App() {
           setError(message.error);
           if (message.error === "میز پیدا نشد") {
             setView(null);
+            setReturnRoom("");
+            sessionStorage.removeItem(RETURN_KEY);
             history.replaceState(null, "", "/");
           }
         }
@@ -488,6 +498,12 @@ export function App() {
             نام
             <input value={name} onChange={(event) => setName(event.target.value)} maxLength={24} />
           </label>
+          {returnRoom && homeStep === "menu" ? (
+            <button type="button" className="home-choice" onClick={() => send({ type: "join", code: returnRoom })}>
+              <Icon name="link" />
+              برگشت به بازی {returnRoom}
+            </button>
+          ) : null}
           {invitedRoom && homeStep === "menu" ? (
             <div className="stack">
               <form onSubmit={joinTable}>
@@ -664,6 +680,17 @@ export function App() {
                 <Icon name="book" />
               </span>
               قوانین
+            </button>
+            <button
+              type="button"
+              className="lobby-tool"
+              aria-label="خروج"
+              onClick={() => void leaveTable()}
+            >
+              <span className="lobby-tool-icon">
+                <Icon name="close" />
+              </span>
+              خروج
             </button>
           </div>
         </header>
@@ -879,20 +906,17 @@ export function App() {
           {joinNotice && <p className="join-notice">{joinNotice}</p>}
           {!view.botsOnly && (
             <div className="lobby-invite">
-              <button type="button" className="lobby-invite-side" onClick={() => void copyInvite()}>
-                <Icon name={copied ? "check" : "link"} />
-                <span>
-                  <b>{copied ? "کپی شد" : "لینک بازی"}</b>
-                  <small>اشتراک‌گذاری لینک</small>
-                </span>
-              </button>
               <strong className="lobby-code">{view.roomCode}</strong>
-              <button type="button" className="lobby-invite-side" onClick={shareInvite}>
-                <span>
-                  <b>ارسال لینک</b>
-                </span>
-                <Icon name="send" />
-              </button>
+              <div className="lobby-invite-actions">
+                <button type="button" className="lobby-invite-btn" onClick={() => void copyInvite()}>
+                  <Icon name={copied ? "check" : "link"} />
+                  {copied ? "کپی شد" : "کپی لینک میز"}
+                </button>
+                <button type="button" className="lobby-invite-btn" onClick={shareInvite}>
+                  <Icon name="send" />
+                  ارسال به تلگرام
+                </button>
+              </div>
             </div>
           )}
           <ul className="lobby-members">
@@ -907,15 +931,19 @@ export function App() {
               </li>
             ))}
           </ul>
-          {view.you === view.hostId && view.players.length < view.playerCount && view.canStart ? (
+          {view.you === view.hostId && view.players.length < view.playerCount ? (
             <div className="lobby-short">
               <p>
-                {fa(view.players.length)} نفر آمده‌اند. با همین تعداد بازی شود یا بقیه با ربات پر شوند؟
+                {view.canStart
+                  ? `${fa(view.players.length)} نفر آمده‌اند. با همین تعداد بازی شود یا بقیه با ربات پر شوند؟`
+                  : "برای شروع، بقیه جاها با ربات پر شوند یا منتظر بازیکن بمانید."}
               </p>
-              <button type="button" className="lobby-start" onClick={() => send({ type: "start" })}>
-                <Icon name="play" />
-                بازی با {fa(view.players.length)} نفر
-              </button>
+              {view.canStart ? (
+                <button type="button" className="lobby-start" onClick={() => send({ type: "start" })}>
+                  <Icon name="play" />
+                  بازی با {fa(view.players.length)} نفر
+                </button>
+              ) : null}
               <button type="button" className="lobby-fill" onClick={() => send({ type: "fillBots" })}>
                 بقیه با ربات پر شوند
               </button>
@@ -934,9 +962,6 @@ export function App() {
           ) : (
             <p className="lobby-wait">منتظر شروع میزبان</p>
           )}
-          <button type="button" className="text-button lobby-leave" onClick={() => send({ type: "leave" })}>
-            میز جدید بسازم
-          </button>
         </section>
       )}
 
