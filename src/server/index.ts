@@ -47,7 +47,7 @@ type Room = {
   rounds: number;
   botsOnly: boolean;
   lobbyFilled: boolean;
-  players: { id: string; name: string; isBot: boolean; substituted?: boolean }[];
+  players: { id: string; name: string; isBot: boolean; substituted?: boolean; released?: boolean }[];
   game: ExactGame | null;
   chat: ChatMessage[];
   botTimer: ReturnType<typeof setTimeout> | null;
@@ -154,7 +154,7 @@ function getRoom(client: Client): Room | null {
 
 function findRoomByPlayer(playerId: string): Room | null {
   for (const room of rooms.values()) {
-    if (room.players.some((player) => player.id === playerId)) return room;
+    if (room.players.some((player) => player.id === playerId && !player.released)) return room;
   }
   return null;
 }
@@ -356,10 +356,16 @@ function leaveRoom(
   const code = room.code;
   clearAwayTimer(room, client.id);
   if (!dropSeat) return { canReturn: false, roomCode: "" };
+  if (room.game && release) {
+    substituteSeat(room, client.id, "left");
+    const seat = room.players.find((player) => player.id === client.id);
+    if (seat) seat.released = true;
+    return { canReturn: false, roomCode: "" };
+  }
   if (room.game || !release) {
     substituteSeat(room, client.id, "left");
     const still = rooms.get(code);
-    const canReturn = Boolean(still?.players.some((player) => player.id === client.id && player.substituted));
+    const canReturn = Boolean(still?.players.some((player) => player.id === client.id && player.substituted && !player.released));
     return { canReturn, roomCode: canReturn ? code : "" };
   }
   room.players = room.players.filter((player) => player.id !== client.id);
@@ -383,12 +389,17 @@ function enterRoom(client: Client, code: string): boolean {
     send(client.socket, { type: "error", error: "میز پیدا نشد" });
     return false;
   }
-  if (room.players.some((player) => player.id === client.id)) {
+  const seated = room.players.find((player) => player.id === client.id);
+  if (seated && !seated.released) {
     client.roomCode = room.code;
     reclaimSeat(room, client.id);
     broadcastRoom(room);
     if (room.game) pushState(room);
     return true;
+  }
+  if (seated?.released) {
+    send(client.socket, { type: "error", error: "بازی این میز شروع شده است" });
+    return false;
   }
   if (room.game) {
     send(client.socket, { type: "error", error: "بازی این میز شروع شده است" });

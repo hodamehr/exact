@@ -19,6 +19,7 @@ type ServerMessage =
 
 const TOKEN_KEY = "exact.token";
 const RETURN_KEY = "exact.returnRoom";
+const LEFT_KEY = "exact.leftRoom";
 
 function wsUrl(): string {
   const protocol = location.protocol === "https:" ? "wss" : "ws";
@@ -26,12 +27,13 @@ function wsUrl(): string {
 }
 
 function roomFromUrl(): string {
+  const path = location.pathname.match(/\/join\/([A-Za-z0-9]{4})\/?$/i);
+  if (path) return path[1].toUpperCase();
+  if (sessionStorage.getItem(LEFT_KEY)) return "";
   const start = telegramStartRoom();
   if (start) return start;
   const query = normalizeRoomCode(new URLSearchParams(location.search).get("room"));
   if (query) return query;
-  const path = location.pathname.match(/\/join\/([A-Za-z0-9]{4})\/?$/i);
-  if (path) return path[1].toUpperCase();
   const hash = location.hash.replace(/^#\/?/, "");
   const hashRoom = hash.match(/^(?:join\/|room=)?([A-Za-z0-9]{4})$/i);
   return hashRoom ? hashRoom[1].toUpperCase() : "";
@@ -173,6 +175,7 @@ export function App() {
           setView(message.view);
           setReturnRoom("");
           sessionStorage.removeItem(RETURN_KEY);
+          sessionStorage.removeItem(LEFT_KEY);
           setSettingsCount(message.view.playerCount);
           setSettingsRounds(message.view.rounds);
           const nextHandCount = message.view.hand.length;
@@ -206,6 +209,7 @@ export function App() {
           setReturnRoom(code);
           if (code) sessionStorage.setItem(RETURN_KEY, code);
           else sessionStorage.removeItem(RETURN_KEY);
+          sessionStorage.setItem(LEFT_KEY, "1");
           history.replaceState(null, "", "/");
           if (message.type === "closed") setError(message.error);
         }
