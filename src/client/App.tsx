@@ -989,6 +989,7 @@ export function App() {
         <>
           <section className="table-status">
             <div className="trump-mark" aria-label={view.trump ? `حکم ${SUIT_LABEL[view.trump]}` : "حکم"}>
+              <small>حکم</small>
               <span className={`table-status-icon trump-icon ${view.trump && isRed(view.trump) ? "red" : "black"}`}>
                 {view.trump ? SUIT_SYMBOL[view.trump] : "—"}
               </span>
@@ -1158,8 +1159,8 @@ export function App() {
           {view.phase === "bidding" && view.you === view.currentPlayerId && (
             <section className="panel play-panel">
               {view.trump && (
-                <p className="bid-trump">
-                  حکم: {SUIT_SYMBOL[view.trump]} {SUIT_LABEL[view.trump]}
+                <p className="bid-trump" aria-label={`حکم ${SUIT_LABEL[view.trump]}`}>
+                  حکم <span className={isRed(view.trump) ? "red" : "black"}>{SUIT_SYMBOL[view.trump]}</span>
                 </p>
               )}
               <h2>چند دست می‌گیرید؟</h2>
@@ -1206,8 +1207,8 @@ export function App() {
           {view.phase === "bidding" && view.you !== view.currentPlayerId && current && (
             <section className="panel play-panel">
               {view.trump && (
-                <p className="bid-trump">
-                  حکم: {SUIT_SYMBOL[view.trump]} {SUIT_LABEL[view.trump]}
+                <p className="bid-trump" aria-label={`حکم ${SUIT_LABEL[view.trump]}`}>
+                  حکم <span className={isRed(view.trump) ? "red" : "black"}>{SUIT_SYMBOL[view.trump]}</span>
                 </p>
               )}
               <h2>نوبت اعلام {current.name}</h2>

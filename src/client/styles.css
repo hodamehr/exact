@@ -1113,9 +1113,9 @@ input.invite-link {
 .table-status > div {
   display: flex;
   align-items: center;
-  justify-content: center;
+  justify-content: flex-start;
   gap: 4px;
-  text-align: center;
+  text-align: right;
   padding: 0 6px;
   min-width: 0;
   overflow: hidden;
@@ -1315,6 +1315,15 @@ input.invite-link {
   color: #d6b15e;
   font-size: 14px;
   font-weight: 700;
+  text-align: right;
+}
+
+.bid-trump .red {
+  color: #ff6b6b;
+}
+
+.bid-trump .black {
+  color: #f5f1e8;
 }
 
 .bid-alert {
@@ -1358,8 +1367,9 @@ input.invite-link {
 }
 
 .table-shell .bid-grid {
-  display: grid;
-  grid-template-columns: repeat(8, minmax(0, 1fr));
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
   gap: 6px;
 }
 
@@ -1371,6 +1381,11 @@ input.invite-link {
   min-height: 34px;
   padding: 0;
   font-weight: 700;
+}
+
+.table-shell .bid-grid button {
+  width: 44px;
+  text-align: center;
 }
 
 .table-shell .trump-panel {
